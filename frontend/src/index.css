@@ -1,82 +1,57 @@
-@import './styles/tokens.css';
+@import "tailwindcss";
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@theme {
+  --color-fg-purple: #49365F;
+  --color-fg-purple-dark: #382747;
+  --color-fg-purple-soft: #705987;
+  --color-fg-purple-tint: #F2EEF7;
+  --color-fg-cream: #FAF7ED;
+  --color-fg-cream-warm: #F4EFE0;
+  --color-fg-card: #FFFFFF;
+  --color-fg-gold: #E8B94F;
+  --color-fg-gold-hover: #DDA938;
+  --color-fg-gold-soft: #F8EBC7;
+  --color-fg-ink: #29242F;
+  --color-fg-muted: #77717B;
+  --color-fg-border: #EAE5DC;
+  --color-fg-success: #3D9877;
+  --color-fg-success-soft: #DFF2EB;
+  --color-fg-warning: #E7A943;
+  --color-fg-warning-soft: #FCECD2;
+  --color-fg-danger: #D66B65;
+  --color-fg-danger-soft: #FAE2E0;
+  --color-fg-info: #5D91B7;
+  --color-fg-info-soft: #DFECF6;
+
+  --font-display: "Manrope", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Manrope", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
 
 @layer base {
   html {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    color: var(--fg-text);
-    background-color: var(--fg-cream);
+    font-family: var(--font-sans);
+    color: var(--color-fg-ink);
+    background-color: var(--color-fg-purple-dark);
     scroll-behavior: smooth;
   }
 
   h1, h2, h3, h4, .font-display {
-    font-family: 'Manrope', 'Inter', system-ui, sans-serif;
+    font-family: var(--font-display);
+    text-wrap: balance;
   }
 
-  /* High-contrast focus ring per WCAG 2.4.7 */
-  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 3px solid var(--fg-purple);
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--color-fg-gold);
     outline-offset: 2px;
   }
-
-  /* On dark purple surfaces, use warm gold focus ring */
-  [data-surface='dark'] :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-    outline: 3px solid var(--fg-gold);
-    outline-offset: 2px;
-  }
-
-  /* Native top-layer modal dialog scroll containment */
-  dialog:modal {
-    overscroll-behavior: contain;
-    margin: auto;
-    max-height: calc(100dvh - 2rem);
-  }
-
-  dialog::backdrop {
-    background: rgba(41, 36, 47, 0.48);
-    overflow: hidden;
-    overscroll-behavior: contain;
-  }
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-.visually-hidden:where(:not(:focus-within, :active)) {
-  position: absolute !important;
-  clip-path: inset(50%) !important;
-  overflow: hidden !important;
-  width: 1px !important;
-  height: 1px !important;
-  margin: -1px !important;
-  padding: 0 !important;
-  border: 0 !important;
-  white-space: nowrap !important;
-}
-
-.skip-link {
-  position: fixed;
-  top: -100px;
-  left: 16px;
-  z-index: 100;
-  background: var(--fg-purple-dark);
-  color: var(--fg-white);
-  padding: 10px 16px;
-  border-radius: 10px;
-  font-weight: 600;
-  font-size: 0.875rem;
-  transition: top 0.15s ease;
-}
-
-.skip-link:focus {
-  top: 12px;
-}
-
-/* Subtle custom scrollbars matching FirstGear palette */
+/* Custom sleek scrollbars matching warm cream palette */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -85,33 +60,81 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #D6CFC3;
-  border-radius: 9999px;
+  background: #D8D1C4;
+  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #B8AF9F;
+  background: #B9B0A0;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Skeleton shimmer */
+@keyframes fg-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.fg-skeleton {
+  background: linear-gradient(90deg, #F0ECE0 25%, #FAF7ED 50%, #F0ECE0 75%);
+  background-size: 200% 100%;
+  animation: fg-shimmer 1.5s infinite linear;
+}
+
+@keyframes fg-marquee {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+.fg-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: fg-marquee 38s linear infinite;
+}
+
+.fg-marquee-wrap:hover .fg-marquee-track {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .fg-skeleton {
+    animation: none;
+  }
+  .fg-marquee-track {
+    animation: none;
+  }
   html {
     scroll-behavior: auto;
   }
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
 }
 
+/* Phase 10: Clean print-to-PDF output for Invoices & Receipts */
 @media print {
-  aside, header[data-app-header='true'], .no-print {
-    display: none !important;
-  }
-  body {
+  html, body {
     background: #FFFFFF !important;
   }
-  main {
-    padding: 0 !important;
-    margin: 0 !important;
+  body * {
+    visibility: hidden;
+  }
+  .fg-print-sheet,
+  .fg-print-sheet * {
+    visibility: visible;
+  }
+  .fg-print-sheet {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 24px !important;
+    background: #FFFFFF !important;
+  }
+  .fg-no-print {
+    display: none !important;
   }
 }

@@ -1,59 +1,42 @@
-import { cn } from '@/utils/cn';
+import React from 'react';
 
-export interface BrandLogoProps {
-  compact?: boolean;
-  surface?: 'dark' | 'light';
-  className?: string;
-}
-
-export function BrandLogo({ compact = false, surface = 'dark', className }: BrandLogoProps) {
+export const BrandLogo: React.FC<{ collapsed?: boolean; darkText?: boolean }> = ({
+  collapsed = false,
+  darkText = false,
+}) => {
   return (
-    <div className={cn('inline-flex items-center gap-2.5 select-none', className)}>
+    <div className="flex items-center gap-3 select-none">
       <div
-        className={cn(
-          'flex h-9 w-9 shrink-0 items-center justify-center rounded-panel border',
-          surface === 'dark'
-            ? 'bg-brand-gold text-ink-primary border-brand-gold/40'
-            : 'bg-brand-purple text-brand-gold border-brand-purple-dark/20'
-        )}
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+          darkText ? 'bg-[#49365F] text-[#E8B94F]' : 'bg-[#E8B94F]/15 text-[#E8B94F]'
+        } ring-1 ring-[#E8B94F]/40`}
+        aria-hidden="true"
       >
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="2.1" />
-          <circle cx="12" cy="12" r="2.2" fill="currentColor" />
-          <path
-            d="M12 3.5V9.8M5.2 15.8L9.9 13.1M18.8 15.8L14.1 13.1"
-            stroke="currentColor"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-          />
+        <svg viewBox="0 0 36 36" className="h-6 w-6" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="18" cy="18" r="13.5" stroke="currentColor" strokeWidth="2.5" strokeDasharray="5 2.5" />
+          <circle cx="18" cy="18" r="9.5" stroke="currentColor" strokeWidth="2.4" />
+          <circle cx="18" cy="18" r="2.6" fill="currentColor" />
+          <path d="M10 18H15.4M20.6 18H26M18 20.6V27" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
         </svg>
       </div>
-      {!compact && (
+      {!collapsed && (
         <div className="min-w-0 leading-tight">
-          <span
-            className={cn(
-              'block font-display text-base font-extrabold tracking-tight',
-              surface === 'dark' ? 'text-white' : 'text-ink-primary'
-            )}
+          <div
+            className={`font-display text-[17px] font-bold tracking-tight whitespace-nowrap ${
+              darkText ? 'text-[#29242F]' : 'text-white'
+            }`}
           >
             FirstGear
-          </span>
-          <span
-            className={cn(
-              'block text-[11px] font-medium',
-              surface === 'dark' ? 'text-white/70' : 'text-ink-secondary'
-            )}
+          </div>
+          <div
+            className={`text-[12px] font-medium whitespace-nowrap ${
+              darkText ? 'text-[#77717B]' : 'text-[#E8B94F]'
+            }`}
           >
-            Driving Academy OS
-          </span>
+            Driving School
+          </div>
         </div>
       )}
     </div>
   );
-}
+};
