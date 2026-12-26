@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "DriveEaze",
+    "slug": "driveeaze-mobile",
+    "version": "0.1.0",
+    "scheme": "driveeaze",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.driveeaze.app"
+    },
+    "android": {
+      "package": "com.driveeaze.app",
+      "usesCleartextTraffic": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ]
+  }
+}
