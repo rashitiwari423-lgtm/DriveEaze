@@ -37,10 +37,8 @@ public class GlobalExceptionHandler {
             AuthenticationException ex,
             HttpServletRequest request
     ) {
-        String message = ex instanceof DisabledException
-                ? "Account is inactive. Please contact an administrator."
-                : "Invalid email or password";
-        return buildResponse(HttpStatus.UNAUTHORIZED, message, request.getRequestURI());
+        // Unified message avoids leaking whether an email exists, is inactive, or is locked.
+        return buildResponse(HttpStatus.UNAUTHORIZED, "Invalid email or password", request.getRequestURI());
     }
 
     @ExceptionHandler({AccessDeniedException.class, ForbiddenOperationException.class})

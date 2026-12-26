@@ -18,14 +18,17 @@ public class JwtService {
 
     private final String rawSecret;
     private final long expirationMs;
+    private final String issuer;
     private SecretKey signingKey;
 
     public JwtService(
             @Value("${app.jwt.secret:}") String rawSecret,
-            @Value("${app.jwt.expiration-ms:86400000}") long expirationMs
+            @Value("${app.jwt.expiration-ms:86400000}") long expirationMs,
+            @Value("${app.jwt.issuer:driveeaze-api}") String issuer
     ) {
         this.rawSecret = rawSecret;
         this.expirationMs = expirationMs;
+        this.issuer = issuer;
     }
 
     @PostConstruct
@@ -43,6 +46,7 @@ public class JwtService {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + expirationMs);
         return Jwts.builder()
+                .issuer(issuer)
                 .subject(userDetails.getUsername())
                 .claim("userId", userDetails.getId())
                 .claim("role", userDetails.getRole().name())
@@ -71,6 +75,7 @@ public class JwtService {
     private Claims parseClaims(String token) {
         return Jwts.parser()
                 .verifyWith(signingKey)
+                .requireIssuer(issuer)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();

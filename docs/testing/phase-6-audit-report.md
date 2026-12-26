@@ -19,10 +19,10 @@ Unlike the initial prompt assumption, the repository already contains **backend 
 | **SEC-1** | **S1** | `frontend/src/services/api/httpClient.ts` silently falls back to mock data on HTTP errors; `AuthContext.tsx` can set demo `OWNER` session locally without backend. | M1 |
 | **SEC-2** | **S1** | JWT stored in `localStorage` (`24h` TTL) with no refresh-token rotation or server-side logout revocation. | M1 / M2 / M3 |
 | **API-1** | **S2** | Frontend calls `/auth/forgot-password`, `/auth/reset-password`, `/notifications`, `/freeze-requests`, `/progress-shares`, `/logbook` — verify/align exact paths against backend controllers. | M1 / M2 |
-| **SEC-3** | **S2** | Account lockout (`failed_login_attempts`, `locked_until`, `account_status`) schema exists in `V202612261430` but is not yet wired in `AuthService`. | M2 / M3 |
+| **SEC-3** | **S2** | ~~Account lockout not wired in `AuthService`.~~ **FIXED:** Mapped columns on `User`, enforced in `CustomUserDetails.isAccountNonLocked()`, updated in `AuthService.login()` (`noRollbackFor = BadCredentialsException.class`). | M2 / M3 |
 | **SEC-4** | **S2** | No rate limiting on `/api/auth/login` (recommend reverse-proxy / Cloudflare rate limiting). | M2 / DevOps |
-| **SEC-5** | **S2** | `GlobalExceptionHandler` returns a different message for `DisabledException` vs `BadCredentialsException` (mild account enumeration). | M2 |
-| **SEC-6** | **S2** | Add `iss` (issuer) claim generation & verification in `JwtService`. | M2 |
+| **SEC-5** | **S2** | ~~`GlobalExceptionHandler` returned different message for `DisabledException`.~~ **FIXED:** Unified `"Invalid email or password"` message. | M2 |
+| **SEC-6** | **S2** | ~~Missing `iss` claim validation in `JwtService`.~~ **FIXED:** Emits & enforces `requireIssuer(app.jwt.issuer)`. | M2 |
 | **DB-4** | **S2** | `V4` uses `ON DELETE CASCADE` on `instructor_availabilities`, `instructor_leaves`, `vehicle_maintenances`. | M3 |
 | **TEST-1** | **S2** | No frontend unit/E2E tests yet (Vitest + RTL + Playwright proposed). | M1 / M4 |
 | **DB-2** | **S3** | `V202612262430` uses hour `24` in filename (valid numerically in Flyway; do NOT edit merged migration). | M3 (note only) |

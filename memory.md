@@ -96,6 +96,11 @@
 ### 5.7 Safe `409 Conflict` Exception Mapping (`f5d8985`)
 - `PessimisticLockingFailureException`, `OptimisticLockingFailureException`, and `DataIntegrityViolationException` are mapped in `GlobalExceptionHandler` to clean `409 Conflict` JSON with **zero SQL or stack trace leakage**.
 
+### 5.9 Phase 6 Security Hardening (`SEC-3`, `SEC-5`, `SEC-6`)
+- **Account lockout (`SEC-3`):** `User` maps `account_status`, `failed_login_attempts`, `locked_until`, `must_change_password`, `last_login_at`; `CustomUserDetails.isAccountNonLocked()` checks `locked_until`; `AuthService.login()` increments failures and locks after `AUTH_MAX_FAILED_ATTEMPTS` (default `5`) for `AUTH_LOCKOUT_MINUTES` (default `15`), using `@Transactional(noRollbackFor = BadCredentialsException.class)` so the counter actually commits!
+- **No account enumeration (`SEC-5`):** `GlobalExceptionHandler` returns the exact same `"Invalid email or password"` message for `BadCredentialsException`, `DisabledException`, and all `AuthenticationException`s.
+- **JWT issuer validation (`SEC-6`):** `JwtService` emits and strictly requires `iss` (`app.jwt.issuer` / `JWT_ISSUER`, default `driveeaze-api`).
+
 ### 5.8 Additional Phase 3 Service Guards
 - **Vehicle number normalization:** `TextNormalizer.normalizeVehicleNumber()` strips internal whitespace and uppercases (`"MH 12 AB 1234"` → `"MH12AB1234"`).
 - **Expired vehicle documents:** `Vehicle.hasExpiredDocumentOn(lessonDate)` blocks scheduling when any non-null registration/insurance/fitness/PUC expiry date is before `lessonDate`.
@@ -115,6 +120,6 @@
 
 ## 6. Pending Team Handoffs (Optional Follow-ups)
 - **M1:** Remove silent mock-data fallback in `httpClient.ts` & demo `OWNER` auth in `AuthContext.tsx` (`SEC-1`); align API URLs (`API-1`); move refresh token off `localStorage` once M2 exposes refresh cookies (`SEC-2`).
-- **M2:** Wire account lockout (`SEC-3`), unify login failure message (`SEC-5`), add JWT `iss` claim (`SEC-6`), add reverse-proxy rate limiting (`SEC-4`), and complete optional Phase 3/4 DTO/endpoint extensions.
+- **M2:** Add refresh-token rotation/logout revocation (`SEC-2`), reverse-proxy rate limiting (`SEC-4`), and complete optional Phase 3/4 DTO/endpoint extensions. (`SEC-3`, `SEC-5`, `SEC-6` are now fixed!)
 - **M4:** Check GitHub Actions CI run (`.github/workflows/ci.yml`) and run `docs/database/phase-6-integrity-checks.sql` + QA checklists on an **isolated MySQL 8 test DB**.
 - **Infra:** Start local MySQL 8 using `docker compose up -d mysql` once Docker is installed (see `docs/database/database-setup.md`). Backend container image available at `backend/Dockerfile`, production profile at `application-prod.properties`.

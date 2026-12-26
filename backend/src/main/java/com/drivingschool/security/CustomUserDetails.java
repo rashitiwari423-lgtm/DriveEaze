@@ -2,6 +2,7 @@ package com.drivingschool.security;
 
 import com.drivingschool.entity.Role;
 import com.drivingschool.entity.User;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.security.core.GrantedAuthority;
@@ -20,6 +21,7 @@ public class CustomUserDetails implements UserDetails {
     private final String passwordHash;
     private final Role role;
     private final boolean active;
+    private final Instant lockedUntil;
 
     public CustomUserDetails(User user) {
         this.id = user.getId();
@@ -28,7 +30,8 @@ public class CustomUserDetails implements UserDetails {
         this.phone = user.getPhone();
         this.passwordHash = user.getPasswordHash();
         this.role = user.getRole();
-        this.active = user.isActive();
+        this.active = user.isActive() && !"INACTIVE".equalsIgnoreCase(user.getAccountStatus());
+        this.lockedUntil = user.getLockedUntil();
     }
 
     public Long getId() {
@@ -73,7 +76,7 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public boolean isAccountNonLocked() {
-        return true;
+        return lockedUntil == null || !lockedUntil.isAfter(Instant.now());
     }
 
     @Override
