@@ -12,7 +12,9 @@ import com.drivingschool.entity.InstructorSkill;
 import com.drivingschool.entity.InstructorStatus;
 import com.drivingschool.entity.Learner;
 import com.drivingschool.entity.Lesson;
+import com.drivingschool.entity.LessonHistoryEventType;
 import com.drivingschool.entity.LessonStatus;
+import com.drivingschool.entity.LessonStatusHistory;
 import com.drivingschool.entity.Role;
 import com.drivingschool.entity.Vehicle;
 import com.drivingschool.entity.VehicleStatus;
@@ -28,12 +30,14 @@ import com.drivingschool.repository.InstructorLeaveRepository;
 import com.drivingschool.repository.InstructorRepository;
 import com.drivingschool.repository.LearnerRepository;
 import com.drivingschool.repository.LessonRepository;
+import com.drivingschool.repository.LessonStatusHistoryRepository;
 import com.drivingschool.repository.VehicleMaintenanceRepository;
 import com.drivingschool.repository.VehicleRepository;
 import com.drivingschool.security.CustomUserDetails;
 import com.drivingschool.util.SchedulingRules;
 import com.drivingschool.util.TextNormalizer;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -48,6 +52,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class LessonService {
 
     private final LessonRepository lessonRepository;
+    private final LessonStatusHistoryRepository lessonStatusHistoryRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final LearnerRepository learnerRepository;
     private final InstructorRepository instructorRepository;
@@ -58,10 +63,12 @@ public class LessonService {
     private final LearnerService learnerService;
     private final InstructorService instructorService;
     private final VehicleService vehicleService;
+    private final NumberSequenceService numberSequenceService;
     private final LessonMapper lessonMapper;
 
     public LessonService(
             LessonRepository lessonRepository,
+            LessonStatusHistoryRepository lessonStatusHistoryRepository,
             EnrollmentRepository enrollmentRepository,
             LearnerRepository learnerRepository,
             InstructorRepository instructorRepository,
@@ -72,9 +79,11 @@ public class LessonService {
             LearnerService learnerService,
             InstructorService instructorService,
             VehicleService vehicleService,
+            NumberSequenceService numberSequenceService,
             LessonMapper lessonMapper
     ) {
         this.lessonRepository = lessonRepository;
+        this.lessonStatusHistoryRepository = lessonStatusHistoryRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.learnerRepository = learnerRepository;
         this.instructorRepository = instructorRepository;
@@ -85,6 +94,7 @@ public class LessonService {
         this.learnerService = learnerService;
         this.instructorService = instructorService;
         this.vehicleService = vehicleService;
+        this.numberSequenceService = numberSequenceService;
         this.lessonMapper = lessonMapper;
     }
 
@@ -133,6 +143,7 @@ public class LessonService {
         );
 
         Lesson lesson = new Lesson();
+        lesson.setLessonNumber(numberSequenceService.nextNumber(NumberSequenceService.PREFIX_LESSON));
         lesson.setLearner(lockedLearner);
         lesson.setEnrollment(enrollment);
         lesson.setInstructor(instructor);
@@ -146,7 +157,17 @@ public class LessonService {
         lesson.setPickupLocation(TextNormalizer.trimToNull(request.pickupLocation()));
         lesson.setNotes(TextNormalizer.trimToNull(request.notes()));
 
-        return lessonMapper.toResponse(lessonRepository.save(lesson));
+        Lesson saved = lessonRepository.save(lesson);
+        recordHistory(
+                saved,
+                LessonHistoryEventType.SCHEDULED,
+                null, null, null, null, null,
+                saved.getLessonDate(), saved.getStartTime(), saved.getEndTime(),
+                saved.getInstructor().getId(), saved.getVehicle().getId(),
+                "Lesson scheduled",
+                actor.getId()
+        );
+        return lessonMapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -262,6 +283,12 @@ public class LessonService {
                 lesson.getId()
         );
 
+        LocalDate oldDate = lesson.getLessonDate();
+        LocalTime oldStart = lesson.getStartTime();
+        LocalTime oldEnd = lesson.getEndTime();
+        Long oldInstructorId = lesson.getInstructor().getId();
+        Long oldVehicleId = lesson.getVehicle().getId();
+
         lesson.setInstructor(instructor);
         lesson.setVehicle(vehicle);
         lesson.setLessonDate(request.lessonDate());
@@ -279,11 +306,26 @@ public class LessonService {
             lesson.setNotes(TextNormalizer.trimToNull(request.notes()));
         }
 
-        return lessonMapper.toResponse(lessonRepository.save(lesson));
+        Lesson saved = lessonRepository.save(lesson);
+        recordHistory(
+                saved,
+                LessonHistoryEventType.RESCHEDULED,
+                oldDate, oldStart, oldEnd, oldInstructorId, oldVehicleId,
+                saved.getLessonDate(), saved.getStartTime(), saved.getEndTime(),
+                saved.getInstructor().getId(), saved.getVehicle().getId(),
+                "Lesson rescheduled",
+                actor.getId()
+        );
+        return lessonMapper.toResponse(saved);
     }
 
     @Transactional
     public LessonResponse cancelLesson(Long id, CustomUserDetails actor) {
+        return cancelLesson(id, null, actor);
+    }
+
+    @Transactional
+    public LessonResponse cancelLesson(Long id, String reason, CustomUserDetails actor) {
         Lesson lesson = requireLesson(id);
         enforceLessonManageAccess(lesson, actor);
 
@@ -294,8 +336,57 @@ public class LessonService {
             throw new BusinessRuleException("Completed lessons cannot be cancelled.");
         }
 
+        String normalizedReason = TextNormalizer.trimToNull(reason);
         lesson.setStatus(LessonStatus.CANCELLED);
-        return lessonMapper.toResponse(lessonRepository.save(lesson));
+        lesson.setCancellationReason(normalizedReason);
+        lesson.setCancelledAt(Instant.now());
+        lesson.setCancelledByUserId(actor.getId());
+
+        Lesson saved = lessonRepository.save(lesson);
+        recordHistory(
+                saved,
+                LessonHistoryEventType.CANCELLED,
+                saved.getLessonDate(), saved.getStartTime(), saved.getEndTime(),
+                saved.getInstructor().getId(), saved.getVehicle().getId(),
+                null, null, null, null, null,
+                normalizedReason != null ? normalizedReason : "Lesson cancelled",
+                actor.getId()
+        );
+        return lessonMapper.toResponse(saved);
+    }
+
+    private void recordHistory(
+            Lesson lesson,
+            LessonHistoryEventType eventType,
+            LocalDate oldDate,
+            LocalTime oldStart,
+            LocalTime oldEnd,
+            Long oldInstructorId,
+            Long oldVehicleId,
+            LocalDate newDate,
+            LocalTime newStart,
+            LocalTime newEnd,
+            Long newInstructorId,
+            Long newVehicleId,
+            String reason,
+            Long changedByUserId
+    ) {
+        LessonStatusHistory history = new LessonStatusHistory();
+        history.setLesson(lesson);
+        history.setEventType(eventType);
+        history.setOldLessonDate(oldDate);
+        history.setOldStartTime(oldStart);
+        history.setOldEndTime(oldEnd);
+        history.setOldInstructorId(oldInstructorId);
+        history.setOldVehicleId(oldVehicleId);
+        history.setNewLessonDate(newDate);
+        history.setNewStartTime(newStart);
+        history.setNewEndTime(newEnd);
+        history.setNewInstructorId(newInstructorId);
+        history.setNewVehicleId(newVehicleId);
+        history.setReason(reason);
+        history.setChangedByUserId(changedByUserId);
+        lessonStatusHistoryRepository.save(history);
     }
 
     private void validateEnrollmentForScheduling(Enrollment enrollment, Learner learner) {
