@@ -58,6 +58,40 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
     );
 
     @Query("""
+            SELECT l FROM Lesson l
+            JOIN FETCH l.learner
+            JOIN FETCH l.instructor
+            JOIN FETCH l.vehicle
+            JOIN FETCH l.enrollment e
+            JOIN FETCH e.course
+            WHERE l.vehicle.id = :vehicleId
+              AND l.status IN :occupyingStatuses
+              AND (l.lessonDate > :today OR (l.lessonDate = :today AND l.endTime > :nowTime))
+            ORDER BY l.lessonDate ASC, l.startTime ASC
+            """)
+    List<Lesson> findUpcomingAffectedLessonsForVehicle(
+            @Param("vehicleId") Long vehicleId,
+            @Param("today") LocalDate today,
+            @Param("nowTime") LocalTime nowTime,
+            @Param("occupyingStatuses") Collection<LessonStatus> occupyingStatuses
+    );
+
+    @Query("""
+            SELECT COUNT(l) > 0 FROM Lesson l
+            WHERE l.vehicle.id = :vehicleId
+              AND l.instructor.user.id = :instructorUserId
+              AND l.status IN :occupyingStatuses
+              AND (l.lessonDate > :today OR (l.lessonDate = :today AND l.endTime > :nowTime))
+            """)
+    boolean existsUpcomingLessonForVehicleAndInstructorUser(
+            @Param("vehicleId") Long vehicleId,
+            @Param("instructorUserId") Long instructorUserId,
+            @Param("today") LocalDate today,
+            @Param("nowTime") LocalTime nowTime,
+            @Param("occupyingStatuses") Collection<LessonStatus> occupyingStatuses
+    );
+
+    @Query("""
             SELECT COUNT(l) > 0 FROM Lesson l
             WHERE l.instructor.id = :instructorId
               AND l.lessonDate = :lessonDate
