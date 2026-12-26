@@ -14,7 +14,7 @@ public class PiiRedactor {
     private static final Pattern EMAIL_PATTERN =
             Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
     private static final Pattern PHONE_PATTERN =
-            Pattern.compile("(?:\\+?91[\\s-]?)?[6-9]\\d{9}\\b");
+            Pattern.compile("(?<!\\d)(?:\\+?91[\\s-]?)?[6-9]\\d{9}(?!\\d)");
     private static final Pattern JWT_PATTERN =
             Pattern.compile("eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+");
     private static final Pattern LONG_DIGIT_REF_PATTERN =
@@ -26,8 +26,8 @@ public class PiiRedactor {
         }
         String sanitized = JWT_PATTERN.matcher(rawText).replaceAll("[REDACTED_TOKEN]");
         sanitized = EMAIL_PATTERN.matcher(sanitized).replaceAll("[REDACTED_EMAIL]");
-        sanitized = PHONE_PATTERN.matcher(sanitized).replaceAll("[REDACTED_PHONE]");
         sanitized = LONG_DIGIT_REF_PATTERN.matcher(sanitized).replaceAll("[REDACTED_NUMBER]");
+        sanitized = PHONE_PATTERN.matcher(sanitized).replaceAll("[REDACTED_PHONE]");
         return sanitized;
     }
 

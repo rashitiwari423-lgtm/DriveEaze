@@ -41,7 +41,7 @@ jobs:
       - name: Run Maven test suite
         working-directory: backend
         env:
-          DB_URL: jdbc:mysql://127.0.0.1:3306/driveeaze_test?useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+          DB_URL: jdbc:mysql://127.0.0.1:3306/driveeaze_test?useUnicode=true&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
           DB_USERNAME: driveeaze_ci
           DB_PASSWORD: ci_app_password
           JWT_SECRET: ci-only-non-production-jwt-secret-key-min-32-bytes
