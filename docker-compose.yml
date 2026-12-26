@@ -1,2 +1,36 @@
-# Placeholder Docker Compose configuration for DriveEaze local services (MySQL, backend, frontend).
-# Service definitions will be added during infrastructure setup.
+# Local development MySQL 8.0 service for DriveEaze.
+# Copy .env.example to .env and set DB_USERNAME, DB_PASSWORD, MYSQL_ROOT_PASSWORD before running:
+#   docker compose up -d mysql
+#
+# WARNING: `docker compose down -v` REMOVES the named volume and DELETES ALL local database data!
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: driveeaze-mysql
+    restart: unless-stopped
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-driveeaze}
+      MYSQL_USER: ${DB_USERNAME:-driveeaze_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
+      - --default-storage-engine=InnoDB
+    volumes:
+      - driveeaze_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  driveeaze_mysql_data:
+    name: driveeaze_mysql_data
