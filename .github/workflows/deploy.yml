@@ -1,0 +1,72 @@
+name: DriveEaze Deploy
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target deployment environment
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event.inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  build-backend-image:
+    name: Build Backend Docker Image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Dockerfile builds cleanly
+        working-directory: backend
+        run: docker build -t driveeaze-backend:${{ github.sha }} .
+
+  deploy:
+    name: Deploy to ${{ github.event.inputs.environment || 'staging' }}
+    needs: build-backend-image
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'staging' }}
+    steps:
+      - name: Verify required environment secrets are configured
+        env:
+          API_HEALTH_URL: ${{ secrets.API_HEALTH_URL }}
+          DEPLOY_WEBHOOK_URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
+        run: |
+          if [ -z "$API_HEALTH_URL" ]; then
+            echo "::warning::API_HEALTH_URL secret is not set for this environment yet."
+          fi
+          if [ -z "$DEPLOY_WEBHOOK_URL" ]; then
+            echo "::notice::DEPLOY_WEBHOOK_URL secret not configured. Configure platform deploy hook or CLI step before live deploy."
+          fi
+
+      - name: Trigger platform deployment (when webhook is configured)
+        env:
+          DEPLOY_WEBHOOK_URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
+        run: |
+          if [ -n "$DEPLOY_WEBHOOK_URL" ]; then
+            curl -fsS -X POST "$DEPLOY_WEBHOOK_URL"
+          else
+            echo "Dry-run complete: no cloud deployment triggered."
+          fi
+
+      - name: Post-deploy health smoke check
+        env:
+          API_HEALTH_URL: ${{ secrets.API_HEALTH_URL }}
+        run: |
+          if [ -n "$API_HEALTH_URL" ]; then
+            curl -fsS --retry 6 --retry-delay 10 --retry-all-errors "$API_HEALTH_URL"
+          else
+            echo "Skipping live health check until API_HEALTH_URL is configured."
+          fi
