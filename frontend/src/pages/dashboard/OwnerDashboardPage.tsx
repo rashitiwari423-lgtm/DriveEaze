@@ -1,118 +1,206 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle,
-  BadgeCheck,
   BarChart3,
   CalendarPlus,
-  Car,
   Clock,
   CreditCard,
   GraduationCap,
   IndianRupee,
-  TrendingUp,
+  RefreshCw,
   UserCheck,
   Users,
 } from 'lucide-react';
-import { Button, Card, CardHeader, Modal, PageHeader, StatCard, StatusBadge } from '@/components';
+import {
+  Button,
+  ErrorState,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  StatCard,
+  StatusBadge,
+  useToast,
+} from '@/components';
 import { useAppData } from '@/context/AppDataContext';
+import { useAuth } from '@/context/AuthContext';
 import { useGsapStagger } from '@/hooks/useGsapReveal';
-import { daysUntil, formatCurrency, formatDate } from '@/utils/formatters';
+import { formatCurrency, formatDate } from '@/utils/formatters';
+import { DashboardSkeleton } from './DashboardSkeleton';
 import { WeeklyTimetable } from './WeeklyTimetable';
 import { RevenueOverviewCard } from './RevenueOverviewCard';
-import type { Booking } from '@/types/domain';
+import { LearnerProgressCard } from './LearnerProgressCard';
+import {
+  LicenceExpiryCard,
+  PendingPaymentsCard,
+  RecentActivitiesCard,
+  UpcomingLessonsCard,
+  VehicleAlertsCard,
+} from './OwnerOperationalWidgets';
+import type { Booking, Learner, PaymentMethod } from '@/types/domain';
+
+type DashboardPeriod = 'today' | 'week' | 'month';
 
 export function OwnerDashboardPage() {
   const navigate = useNavigate();
-  const { learners, bookings, instructors, vehicles, licences, logbookEvents } =
-    useAppData();
+  const { user } = useAuth();
+  const {
+    learners,
+    bookings,
+    instructors,
+    vehicles,
+    licences,
+    logbookEvents,
+    recordPayment,
+  } = useAppData();
+  const { pushToast } = useToast();
+
+  const [period, setPeriod] = useState<DashboardPeriod>('week');
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
-  const staggerRef = useGsapStagger<HTMLDivElement>({ selector: '[data-animate-card]', deps: [] });
+
+  // Quick Fee Collection Modal State
+  const [collectLearner, setCollectLearner] = useState<Learner | null>(null);
+  const [collectAmount, setCollectAmount] = useState('');
+  const [collectMethod, setCollectMethod] = useState<PaymentMethod>('UPI');
+  const [collectRef, setCollectRef] = useState('');
+
+  const staggerRef = useGsapStagger<HTMLDivElement>({
+    selector: '[data-animate-card]',
+    deps: [isLoading, loadError],
+  });
 
   const stats = useMemo(() => {
     const activeLearners = learners.filter((l) => l.status === 'Active').length;
-    const todaysLessons = bookings.filter((b) => b.date === '2026-12-26' && b.status !== 'Cancelled').length;
+    const todaysLessons = bookings.filter(
+      (b) => b.date === '2026-12-26' && b.status !== 'Cancelled'
+    ).length;
+    const weekLessons = bookings.filter(
+      (b) => b.date >= '2026-12-21' && b.date <= '2026-12-27' && b.status !== 'Cancelled'
+    ).length;
     const pendingAmount = learners.reduce(
       (sum, l) => sum + Math.max(0, l.totalFee - l.amountPaid),
       0
     );
+    const pendingAccounts = learners.filter((l) => l.totalFee - l.amountPaid > 0).length;
     const activeInstructors = instructors.filter((i) => i.status === 'Active').length;
-    const avgProgress = Math.round(
-      learners.reduce((sum, l) => sum + l.progressPercent, 0) / Math.max(1, learners.length)
-    );
+
+    const revenueValue =
+      period === 'today' ? 42800 : period === 'week' ? 304500 : 294500;
+    const revenueDelta =
+      period === 'today' ? '+11% vs avg' : period === 'week' ? '+8.4% WoW' : '+9.9% MoM';
+    const lessonMetric =
+      period === 'today' ? todaysLessons : period === 'week' ? weekLessons : bookings.length;
+
     return {
       totalLearners: learners.length,
       activeLearners,
-      todaysLessons,
+      lessonMetric,
+      lessonLabel:
+        period === 'today'
+          ? "Today's Lessons"
+          : period === 'week'
+            ? "This Week's Lessons"
+            : 'Monthly Lessons',
+      revenueValue,
+      revenueLabel:
+        period === 'today'
+          ? "Today's Collections"
+          : period === 'week'
+            ? 'Weekly Revenue'
+            : 'Monthly Revenue',
+      revenueDelta,
       pendingAmount,
+      pendingAccounts,
       activeInstructors,
-      avgProgress,
     };
-  }, [bookings, instructors, learners]);
+  }, [bookings, instructors, learners, period]);
 
-  const skillAverages = useMemo(() => {
-    const targetSkills = ['Steering', 'Clutch', 'Reverse parking', 'Hill start', 'Traffic awareness'] as const;
-    return targetSkills.map((skillName) => {
-      const scores = learners
-        .map((l) => l.skills.find((s) => s.skill === skillName)?.score ?? 0)
-        .filter((s) => s > 0);
-      const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
-      return { name: skillName, avg };
+  const handleRefresh = () => {
+    setLoadError(null);
+    setIsLoading(true);
+    window.setTimeout(() => {
+      setIsLoading(false);
+      pushToast({
+        tone: 'success',
+        title: 'Dashboard synced',
+        description: 'Latest bookings, payments, and fleet alerts refreshed.',
+      });
+    }, 450);
+  };
+
+  const handleOpenCollect = (learner: Learner) => {
+    const due = Math.max(0, learner.totalFee - learner.amountPaid);
+    setCollectLearner(learner);
+    setCollectAmount(String(due));
+    setCollectMethod('UPI');
+    setCollectRef('');
+  };
+
+  const handleCollectSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!collectLearner) return;
+    const res = recordPayment(
+      collectLearner.id,
+      Number(collectAmount) || 0,
+      collectMethod,
+      collectRef.trim(),
+      user?.name ?? 'Alex Deshmukh'
+    );
+    if (!res.ok) {
+      pushToast({ tone: 'error', title: 'Payment error', description: res.error });
+      return;
+    }
+    pushToast({
+      tone: 'success',
+      title: 'Payment recorded',
+      description: `Receipt ${res.data?.invoiceNumber} posted for ${collectLearner.name}.`,
     });
-  }, [learners]);
+    setCollectLearner(null);
+  };
 
-  const attentionLearners = useMemo(
-    () =>
-      learners.filter(
-        (l) =>
-          l.status === 'Frozen' ||
-          l.paymentStatus === 'Unpaid' ||
-          l.skills.some((s) => s.rating === 'Needs Practice')
-      ),
-    [learners]
-  );
+  if (isLoading) {
+    return <DashboardSkeleton />;
+  }
 
-  const vehicleAlerts = useMemo(
-    () =>
-      vehicles.filter(
-        (v) =>
-          v.status === 'Breakdown' ||
-          v.status === 'Maintenance' ||
-          daysUntil(v.insuranceExpiry) <= 30 ||
-          daysUntil(v.nextServiceDue) <= 7
-      ),
-    [vehicles]
-  );
-
-  const upcomingLessons = useMemo(
-    () =>
-      bookings
-        .filter((b) => b.status === 'Scheduled' || b.status === 'Breakdown Interrupted')
-        .slice(0, 5),
-    [bookings]
-  );
-
-  const pendingPayments = useMemo(
-    () => learners.filter((l) => l.totalFee - l.amountPaid > 0),
-    [learners]
-  );
-
-  const expiringLicences = useMemo(
-    () =>
-      licences.filter((lc) => {
-        if (!lc.expiryDate) return false;
-        return daysUntil(lc.expiryDate) <= 30;
-      }),
-    [licences]
-  );
+  if (loadError) {
+    return (
+      <ErrorState
+        title="Unable to load Owner Dashboard"
+        message={loadError}
+        onRetry={handleRefresh}
+      />
+    );
+  }
 
   return (
     <div ref={staggerRef} className="space-y-6">
+      {/* 1. Welcome Header with Quick Actions & Period Filter */}
       <PageHeader
         title="Welcome back, Alex!"
         subtitle="Here's what's happening this week across FirstGear Driving School."
         actions={
           <>
+            <Select
+              label="Dashboard period"
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as DashboardPeriod)}
+              containerClassName="w-36"
+              className="min-h-[42px] text-xs font-semibold"
+              options={[
+                { label: 'Today', value: 'today' },
+                { label: 'This Week', value: 'week' },
+                { label: 'This Month', value: 'month' },
+              ]}
+            />
+            <Button
+              variant="outline"
+              leftIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+              onClick={handleRefresh}
+            >
+              Refresh
+            </Button>
             <Button
               variant="outline"
               leftIcon={<Clock className="h-4 w-4" aria-hidden="true" />}
@@ -138,8 +226,11 @@ export function OwnerDashboardPage() {
         }
       />
 
-      {/* 6 KPI Stat Cards */}
-      <section aria-label="Key metrics" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+      {/* 2. Statistics Cards */}
+      <section
+        aria-label="Key metrics"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6"
+      >
         <StatCard
           label="Total Learners"
           value={stats.totalLearners}
@@ -159,8 +250,8 @@ export function OwnerDashboardPage() {
           accent="success"
         />
         <StatCard
-          label="Today's Lessons"
-          value={stats.todaysLessons}
+          label={stats.lessonLabel}
+          value={stats.lessonMetric}
           delta="1 interrupted"
           deltaTone="down"
           subtext="06:00–20:00 IST"
@@ -168,9 +259,9 @@ export function OwnerDashboardPage() {
           accent="gold"
         />
         <StatCard
-          label="Monthly Revenue"
-          value={formatCurrency(294500)}
-          delta="+9.9%"
+          label={stats.revenueLabel}
+          value={formatCurrency(stats.revenueValue)}
+          delta={stats.revenueDelta}
           deltaTone="up"
           subtext={`vs ${formatCurrency(268000)} Nov`}
           icon={<IndianRupee className="h-5 w-5" />}
@@ -179,7 +270,7 @@ export function OwnerDashboardPage() {
         <StatCard
           label="Pending Payments"
           value={formatCurrency(stats.pendingAmount)}
-          delta={`${pendingPayments.length} accounts`}
+          delta={`${stats.pendingAccounts} accounts`}
           deltaTone="neutral"
           subtext="Due before DL test"
           icon={<CreditCard className="h-5 w-5" />}
@@ -196,241 +287,49 @@ export function OwnerDashboardPage() {
         />
       </section>
 
-      {/* Weekly Lesson Timetable */}
-      <WeeklyTimetable bookings={bookings} onSelectBooking={setSelectedBooking} />
+      {/* 3. Interactive Weekly Lesson Timetable */}
+      <WeeklyTimetable
+        bookings={bookings}
+        instructors={instructors}
+        onSelectBooking={setSelectedBooking}
+        onCreateBooking={() => navigate('/bookings?action=new')}
+      />
 
-      {/* Revenue + Learner Progress + Vehicle Alerts */}
+      {/* 4. Revenue Overview + 5. Learner Progress Overview */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <div className="xl:col-span-7">
           <RevenueOverviewCard />
         </div>
-
-        <Card padding="md" className="xl:col-span-5" data-animate-card>
-          <CardHeader
-            title="Learner Progress"
-            subtitle={`${stats.activeLearners} active • ${stats.avgProgress}% average syllabus completion`}
-            action={
-              <Link to="/progress" className="text-xs font-semibold text-brand-purple hover:underline">
-                Full tracker
-              </Link>
-            }
-          />
-          <div className="space-y-3">
-            {skillAverages.map((skill) => (
-              <div key={skill.name}>
-                <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="font-medium text-ink-primary">{skill.name}</span>
-                  <span className="font-semibold text-ink-secondary tabular-nums">{skill.avg}%</span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-pill bg-brand-cream">
-                  <div
-                    className="h-full rounded-pill bg-brand-purple transition-all"
-                    style={{ width: `${skill.avg}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-5 border-t border-line pt-4">
-            <h3 className="text-xs font-semibold text-ink-secondary uppercase tracking-wide">
-              Learners Requiring Attention
-            </h3>
-            <ul className="mt-2.5 space-y-2">
-              {attentionLearners.slice(0, 3).map((l) => (
-                <li
-                  key={l.id}
-                  className="flex items-center justify-between gap-2 rounded-control border border-line bg-brand-cream-soft/70 px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <Link
-                      to={`/learners/${l.id}`}
-                      className="block truncate text-xs font-semibold text-ink-primary hover:text-brand-purple"
-                    >
-                      {l.name}
-                    </Link>
-                    <span className="block truncate text-[11px] text-ink-secondary">
-                      {l.status === 'Frozen'
-                        ? 'Course currently frozen'
-                        : l.paymentStatus === 'Unpaid'
-                          ? 'Activation deposit pending'
-                          : 'Needs practice: Hill start / Reverse parking'}
-                    </span>
-                  </div>
-                  <StatusBadge label={l.status} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        </Card>
+        <div className="xl:col-span-5">
+          <LearnerProgressCard learners={learners} />
+        </div>
       </div>
 
-      {/* Vehicle Alerts + Operational Queues */}
+      {/* 6. Vehicle Alerts + 7. Upcoming Lessons + 9. Pending Payments */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
-        {/* Vehicle Alerts */}
-        <Card padding="md" data-animate-card>
-          <CardHeader
-            title="Vehicle Alerts"
-            subtitle="Breakdowns, maintenance & renewals"
-            action={
-              <Link to="/vehicles" className="text-xs font-semibold text-brand-purple hover:underline">
-                Manage fleet
-              </Link>
-            }
-          />
-          <div className="space-y-2.5">
-            {vehicleAlerts.map((v) => (
-              <div
-                key={v.id}
-                className="rounded-panel border border-line bg-brand-cream-soft/60 p-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold text-ink-primary">{v.name}</p>
-                    <p className="text-xs text-ink-secondary tabular-nums">{v.registrationNumber}</p>
-                  </div>
-                  <StatusBadge label={v.status} />
-                </div>
-                <div className="mt-2.5 grid grid-cols-2 gap-2 text-[11px] text-ink-secondary tabular-nums">
-                  <span>Insurance: {formatDate(v.insuranceExpiry)}</span>
-                  <span>Service due: {formatDate(v.nextServiceDue)}</span>
-                </div>
-                {v.status === 'Breakdown' && (
-                  <div className="mt-2.5">
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      leftIcon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}
-                      onClick={() => navigate('/vehicle-replacement')}
-                    >
-                      Assign Replacement Vehicle
-                    </Button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </Card>
+        <VehicleAlertsCard
+          vehicles={vehicles}
+          onAssignReplacement={() => navigate('/vehicle-replacement')}
+        />
+        <UpcomingLessonsCard bookings={bookings} onSelectBooking={setSelectedBooking} />
+        <PendingPaymentsCard learners={learners} onCollectFee={handleOpenCollect} />
+      </div>
 
-        {/* Upcoming Lessons & Pending Payments */}
-        <Card padding="md" data-animate-card>
-          <CardHeader
-            title="Upcoming & Interrupted Lessons"
-            subtitle="Next sessions on today's roster"
-            action={
-              <Link to="/lessons" className="text-xs font-semibold text-brand-purple hover:underline">
-                All lessons
-              </Link>
-            }
-          />
-          <ul className="divide-y divide-line">
-            {upcomingLessons.map((bkg) => (
-              <li key={bkg.id} className="py-2.5 first:pt-0 last:pb-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-ink-primary">{bkg.learnerName}</span>
-                  <StatusBadge label={bkg.status} />
-                </div>
-                <div className="mt-1 flex items-center justify-between text-[11px] text-ink-secondary">
-                  <span className="tabular-nums">
-                    {bkg.startTime}–{bkg.endTime} • {bkg.instructorName}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Car className="h-3 w-3" aria-hidden="true" />
-                    {bkg.vehicleName.split(' ').slice(0, 2).join(' ')}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          <div className="mt-4 border-t border-line pt-4">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-xs font-semibold text-ink-secondary uppercase tracking-wide">
-                Pending Fee Balances
-              </h3>
-              <Link to="/payments" className="text-xs font-semibold text-brand-purple hover:underline">
-                Collect
-              </Link>
-            </div>
-            <ul className="space-y-2">
-              {pendingPayments.map((l) => (
-                <li key={l.id} className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-ink-primary">{l.name}</span>
-                  <span className="font-semibold text-status-danger tabular-nums">
-                    {formatCurrency(l.totalFee - l.amountPaid)} due
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </Card>
-
-        {/* Upcoming Licence Expiries & Recent Activities */}
-        <Card padding="md" data-animate-card>
-          <CardHeader
-            title="Licence Deadlines & Activity"
-            subtitle="RTO expiry watch and recent logbook updates"
-            action={
-              <Link to="/licences" className="text-xs font-semibold text-brand-purple hover:underline">
-                Licence desk
-              </Link>
-            }
-          />
-          <div className="space-y-2">
-            {expiringLicences.map((lc) => {
-              const days = daysUntil(lc.expiryDate!);
-              return (
-                <div
-                  key={lc.id}
-                  className="flex items-center justify-between gap-2 rounded-control border border-line bg-brand-cream-soft/75 px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-ink-primary">{lc.learnerName}</p>
-                    <p className="text-[11px] text-ink-secondary tabular-nums">{lc.licenceNumber}</p>
-                  </div>
-                  <StatusBadge
-                    label={
-                      days < 0 ? 'Expired' : days <= 7 ? `${days}d remaining` : `${days}d remaining`
-                    }
-                    tone={days < 0 ? 'danger' : days <= 7 ? 'danger' : 'warning'}
-                  />
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="mt-4 border-t border-line pt-4">
-            <h3 className="text-xs font-semibold text-ink-secondary uppercase tracking-wide mb-2.5">
-              Recent Activity
-            </h3>
-            <ul className="space-y-2.5">
-              {logbookEvents.slice(0, 4).map((ev) => (
-                <li key={ev.id} className="flex items-start gap-2.5 text-xs">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-purple-tint text-brand-purple">
-                    {ev.category === 'Licence' ? (
-                      <BadgeCheck className="h-3 w-3" aria-hidden="true" />
-                    ) : (
-                      <TrendingUp className="h-3 w-3" aria-hidden="true" />
-                    )}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-medium text-ink-primary">{ev.title}</p>
-                    <p className="text-[11px] text-ink-secondary">
-                      {ev.actor} • {formatDate(ev.date)}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </Card>
+      {/* 8. Recent Activities + 10. Licence Expiry Alerts */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <LicenceExpiryCard licences={licences} />
+        <RecentActivitiesCard events={logbookEvents} />
       </div>
 
       {/* Booking Inspection Modal */}
       <Modal
         open={Boolean(selectedBooking)}
         onClose={() => setSelectedBooking(null)}
-        title={selectedBooking ? `Lesson #${selectedBooking.lessonNumber} — ${selectedBooking.learnerName}` : ''}
+        title={
+          selectedBooking
+            ? `Lesson #${selectedBooking.lessonNumber} — ${selectedBooking.learnerName}`
+            : ''
+        }
         subtitle={
           selectedBooking
             ? `${formatDate(selectedBooking.date)} • ${selectedBooking.startTime}–${selectedBooking.endTime} IST`
@@ -482,7 +381,9 @@ export function OwnerDashboardPage() {
               </div>
               <div className="rounded-control border border-line p-3">
                 <dt className="text-xs text-ink-secondary">Instructor</dt>
-                <dd className="mt-0.5 font-semibold text-ink-primary">{selectedBooking.instructorName}</dd>
+                <dd className="mt-0.5 font-semibold text-ink-primary">
+                  {selectedBooking.instructorName}
+                </dd>
               </div>
               <div className="rounded-control border border-line p-3">
                 <dt className="text-xs text-ink-secondary">Assigned Vehicle</dt>
@@ -500,11 +401,67 @@ export function OwnerDashboardPage() {
             {selectedBooking.instructorFeedback && (
               <div className="rounded-control border border-line bg-brand-cream-soft/60 p-3">
                 <p className="text-xs font-semibold text-ink-secondary">Instructor Note</p>
-                <p className="mt-1 text-sm text-ink-primary">{selectedBooking.instructorFeedback}</p>
+                <p className="mt-1 text-sm text-ink-primary">
+                  {selectedBooking.instructorFeedback}
+                </p>
               </div>
             )}
           </div>
         )}
+      </Modal>
+
+      {/* Quick Collect Payment Modal */}
+      <Modal
+        open={Boolean(collectLearner)}
+        onClose={() => setCollectLearner(null)}
+        title={collectLearner ? `Collect Fee — ${collectLearner.name}` : ''}
+        subtitle={
+          collectLearner
+            ? `${collectLearner.courseName} • Remaining: ${formatCurrency(Math.max(0, collectLearner.totalFee - collectLearner.amountPaid))}`
+            : undefined
+        }
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setCollectLearner(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="dashboard-collect-form"
+              leftIcon={<CreditCard className="h-4 w-4" aria-hidden="true" />}
+            >
+              Post Payment
+            </Button>
+          </>
+        }
+      >
+        <form id="dashboard-collect-form" onSubmit={handleCollectSubmit} className="space-y-4">
+          <Input
+            label="Payment amount (₹)"
+            type="number"
+            min={100}
+            required
+            value={collectAmount}
+            onChange={(e) => setCollectAmount(e.target.value)}
+          />
+          <Select
+            label="Method"
+            value={collectMethod}
+            onChange={(e) => setCollectMethod(e.target.value as PaymentMethod)}
+            options={[
+              { label: 'UPI', value: 'UPI' },
+              { label: 'Card', value: 'Card' },
+              { label: 'Cash', value: 'Cash' },
+            ]}
+          />
+          <Input
+            label="Transaction reference"
+            value={collectRef}
+            onChange={(e) => setCollectRef(e.target.value)}
+            placeholder="e.g., UPI-6362019283"
+          />
+        </form>
       </Modal>
     </div>
   );
