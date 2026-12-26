@@ -220,7 +220,7 @@ export const BookingsPage: React.FC = () => {
           booking: b,
           action: b.status,
           timestamp: b.createdAt ?? b.date,
-          actor: 'DriveEaze',
+          actor: 'FirstGear',
           summary: `${b.lessonType} on ${formatShortDate(b.date)} (${formatTime12h(b.startTime)}).`,
         });
       }

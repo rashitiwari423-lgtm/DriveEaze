@@ -59,7 +59,7 @@ export const ROLE_USERS: Record<'owner' | 'staff' | 'instructor' | 'learner', Us
   owner: {
     id: 'u-owner',
     name: 'Alex Morgan',
-    email: 'alex.morgan@driveeaze.edu',
+    email: 'alex.morgan@firstgear.edu',
     role: 'owner',
     roleLabel: 'Owner / Admin',
     avatarUrl: AVATAR_ALEX,
@@ -68,7 +68,7 @@ export const ROLE_USERS: Record<'owner' | 'staff' | 'instructor' | 'learner', Us
   staff: {
     id: 'u-staff',
     name: 'Maya Patel',
-    email: 'maya.patel@driveeaze.edu',
+    email: 'maya.patel@firstgear.edu',
     role: 'staff',
     roleLabel: 'Front Desk Staff',
     phone: '+1 (555) 230-4418',
@@ -76,7 +76,7 @@ export const ROLE_USERS: Record<'owner' | 'staff' | 'instructor' | 'learner', Us
   instructor: {
     id: 'i-sarah',
     name: 'Sarah Johnson',
-    email: 'sarah.j@driveeaze.edu',
+    email: 'sarah.j@firstgear.edu',
     role: 'instructor',
     roleLabel: 'Senior Instructor',
     avatarUrl: AVATAR_SARAH,
@@ -537,7 +537,7 @@ export const INITIAL_INSTRUCTORS: Instructor[] = [
     id: 'i-sarah',
     instructorCode: 'INS-1001',
     name: 'Sarah Johnson',
-    email: 'sarah.j@driveeaze.edu',
+    email: 'sarah.j@firstgear.edu',
     phone: '+91 98201 44821',
     address: '24 Indiranagar 2nd Stage, Bengaluru',
     dateOfBirth: '1989-06-14',
@@ -584,7 +584,7 @@ export const INITIAL_INSTRUCTORS: Instructor[] = [
     id: 'i-liam',
     instructorCode: 'INS-1002',
     name: 'Liam Anderson',
-    email: 'liam.a@driveeaze.edu',
+    email: 'liam.a@firstgear.edu',
     phone: '+91 98450 61188',
     address: '88 Koramangala 4th Block, Bengaluru',
     dateOfBirth: '1984-11-02',
@@ -632,7 +632,7 @@ export const INITIAL_INSTRUCTORS: Instructor[] = [
     id: 'i-mike',
     instructorCode: 'INS-1003',
     name: 'Mike Chen',
-    email: 'mike.c@driveeaze.edu',
+    email: 'mike.c@firstgear.edu',
     phone: '+91 99012 39077',
     address: '15 HSR Layout Sector 2, Bengaluru',
     dateOfBirth: '1992-02-27',
@@ -681,7 +681,7 @@ export const INITIAL_INSTRUCTORS: Instructor[] = [
     id: 'i-elena',
     instructorCode: 'INS-1004',
     name: 'Elena Rostova',
-    email: 'elena.r@driveeaze.edu',
+    email: 'elena.r@firstgear.edu',
     phone: '+91 97401 84450',
     address: '42 Jayanagar 3rd Block, Bengaluru',
     dateOfBirth: '1988-09-19',
@@ -716,7 +716,7 @@ export const INITIAL_INSTRUCTORS: Instructor[] = [
     id: 'i-arjun',
     instructorCode: 'INS-1005',
     name: 'Arjun Nair',
-    email: 'arjun.n@driveeaze.edu',
+    email: 'arjun.n@firstgear.edu',
     phone: '+91 98862 55310',
     address: '109 Whitefield Main Road, Bengaluru',
     dateOfBirth: '1994-04-08',
@@ -1991,7 +1991,7 @@ export const INITIAL_PAYMENT_REMINDERS: PaymentReminder[] = [
     dueDate: '2026-12-18',
     channel: 'WhatsApp Preview',
     status: 'Logged (Mock Sent)',
-    messagePreview: 'Hi Emily, this is a friendly reminder from DriveEaze Driving School that ₹2,500 for Car Learner (FG-2026-1042) was due on Dec 18, 2026. Please pay at the desk or share your transfer reference.',
+    messagePreview: 'Hi Emily, this is a friendly reminder from FirstGear Driving School that ₹2,500 for Car Learner (FG-2026-1042) was due on Dec 18, 2026. Please pay at the desk or share your transfer reference.',
     createdAt: '2026-12-20',
     createdBy: 'Maya Patel',
     lastReminderDate: '2026-12-20',
@@ -2017,21 +2017,21 @@ export const INITIAL_PAYMENT_REMINDERS: PaymentReminder[] = [
 
 export const INITIAL_EXPENSES: Expense[] = [
   { id: 'exp-1', title: 'Fleet Fuel Top-Up', date: '2026-12-03', category: 'Fuel', description: 'Weekly fuel top-up (Corolla, Elantra, Mazda)', vehicleId: 'v-corolla', amount: 6400, paymentMethod: 'Card', vendor: 'IndianOil Fleet Card', referenceNumber: 'EXP-2026-101', recordedBy: 'Alex Morgan', status: 'Active' },
-  { id: 'exp-2', title: 'Instructor Stipend Payout', date: '2026-12-10', category: 'Instructor Salary', description: 'Bi-weekly instructor stipend payout', instructorId: 'i-sarah', amount: 18500, paymentMethod: 'Bank Transfer', vendor: 'DriveEaze Payroll', referenceNumber: 'EXP-2026-102', recordedBy: 'Alex Morgan', status: 'Active' },
+  { id: 'exp-2', title: 'Instructor Stipend Payout', date: '2026-12-10', category: 'Instructor Salary', description: 'Bi-weekly instructor stipend payout', instructorId: 'i-sarah', amount: 18500, paymentMethod: 'Bank Transfer', vendor: 'FirstGear Payroll', referenceNumber: 'EXP-2026-102', recordedBy: 'Alex Morgan', status: 'Active' },
   { id: 'exp-3', title: 'Dual-Control Clutch Service', date: '2026-12-14', category: 'Vehicle Maintenance', description: 'Civic dual-control clutch inspection & parts', vehicleId: 'v-civic', amount: 7200, paymentMethod: 'Card', vendor: 'Apex Transmission Hub', referenceNumber: 'EXP-2026-103', recordedBy: 'Alex Morgan', status: 'Active' },
   { id: 'exp-4', title: 'Fuel & EV Charging Credits', date: '2026-12-18', category: 'Fuel', description: 'Mid-month fuel and EV charging credits', vehicleId: 'v-ioniq', amount: 4200, paymentMethod: 'UPI', vendor: 'ChargeGrid & HPCL', referenceNumber: 'EXP-2026-104', recordedBy: 'Maya Patel', status: 'Active' },
   { id: 'exp-5', title: 'Wiper Blades & Sanitization', date: '2026-12-20', category: 'Vehicle Maintenance', description: 'Windshield wiper blades & interior sanitization', vehicleId: 'v-golf', amount: 1850, paymentMethod: 'Cash', vendor: 'CleanDrive Auto', referenceNumber: 'EXP-2026-105', recordedBy: 'Maya Patel', status: 'Active' },
   { id: 'exp-6', title: 'Commercial Fleet Insurance', date: '2026-12-21', category: 'Insurance', description: 'Monthly fleet liability installment', amount: 5600, paymentMethod: 'Bank Transfer', vendor: 'ShieldSure Commercial', referenceNumber: 'EXP-2026-106', recordedBy: 'Alex Morgan', status: 'Active' },
   { id: 'exp-7', title: 'Learner Handbooks & Signage', date: '2026-12-23', category: 'Other Expenses', description: 'Printed learner handbooks & RTO signage charts', amount: 1200, paymentMethod: 'UPI', vendor: 'PrintWorks Studio', referenceNumber: 'EXP-2026-107', recordedBy: 'Maya Patel', status: 'Active' },
   { id: 'exp-8', title: 'Training Center Office Rent', date: '2026-12-01', category: 'Office Rent', description: 'Monthly ground-floor office & reception lease', amount: 22000, paymentMethod: 'Bank Transfer', vendor: 'CitySquare Properties', referenceNumber: 'EXP-2026-108', recordedBy: 'Alex Morgan', status: 'Active' },
-  { id: 'exp-9', title: 'Front-Desk Staff Salary', date: '2026-12-05', category: 'Staff Salary', description: 'Monthly salary for administrative coordinators', amount: 14000, paymentMethod: 'Bank Transfer', vendor: 'DriveEaze Payroll', referenceNumber: 'EXP-2026-109', recordedBy: 'Alex Morgan', status: 'Active' },
+  { id: 'exp-9', title: 'Front-Desk Staff Salary', date: '2026-12-05', category: 'Staff Salary', description: 'Monthly salary for administrative coordinators', amount: 14000, paymentMethod: 'Bank Transfer', vendor: 'FirstGear Payroll', referenceNumber: 'EXP-2026-109', recordedBy: 'Alex Morgan', status: 'Active' },
   { id: 'exp-10', title: 'Office Electricity & Internet', date: '2026-12-08', category: 'Electricity', description: 'Monthly power bill for simulator bay and office', amount: 3400, paymentMethod: 'UPI', vendor: 'Metro Power Utility', referenceNumber: 'EXP-2026-110', recordedBy: 'Maya Patel', status: 'Active' },
   { id: 'exp-11', title: 'Broadband Fiber Plan', date: '2026-12-09', category: 'Internet', description: 'High-speed office Wi-Fi and booking desk link', amount: 1499, paymentMethod: 'Card', vendor: 'FiberNet Business', referenceNumber: 'EXP-2026-111', recordedBy: 'Maya Patel', status: 'Active' },
   { id: 'exp-12', title: 'Local Search Ads Campaign', date: '2026-12-12', category: 'Marketing', description: 'December student admission promotion', amount: 4500, paymentMethod: 'Card', vendor: 'ReachLocal Media', referenceNumber: 'EXP-2026-112', recordedBy: 'Alex Morgan', status: 'Active' },
   { id: 'exp-13', title: 'PUC & Fitness Renewal Fees', date: '2026-12-16', category: 'Vehicle Documents', description: 'Emission test & permit documentation for fleet', vehicleId: 'v-corolla', amount: 1950, paymentMethod: 'Cash', vendor: 'RTO Facilitation Desk', referenceNumber: 'EXP-2026-113', recordedBy: 'Maya Patel', status: 'Active' },
   { id: 'exp-14', title: 'November Office Rent', date: '2026-11-01', category: 'Office Rent', description: 'November reception & training bay lease', amount: 22000, paymentMethod: 'Bank Transfer', vendor: 'CitySquare Properties', referenceNumber: 'EXP-2026-094', recordedBy: 'Alex Morgan', status: 'Active' },
   { id: 'exp-15', title: 'November Fuel & Charging', date: '2026-11-18', category: 'Fuel', description: 'Monthly fleet fuel & EV station top-ups', amount: 9800, paymentMethod: 'Card', vendor: 'IndianOil Fleet Card', referenceNumber: 'EXP-2026-095', recordedBy: 'Alex Morgan', status: 'Active' },
-  { id: 'exp-16', title: 'November Instructor Payouts', date: '2026-11-28', category: 'Instructor Salary', description: 'November instructor payroll settlement', amount: 18500, paymentMethod: 'Bank Transfer', vendor: 'DriveEaze Payroll', referenceNumber: 'EXP-2026-096', recordedBy: 'Alex Morgan', status: 'Active' },
+  { id: 'exp-16', title: 'November Instructor Payouts', date: '2026-11-28', category: 'Instructor Salary', description: 'November instructor payroll settlement', amount: 18500, paymentMethod: 'Bank Transfer', vendor: 'FirstGear Payroll', referenceNumber: 'EXP-2026-096', recordedBy: 'Alex Morgan', status: 'Active' },
 ];
 
 export const INITIAL_FRAUD_ALERTS: FraudAlert[] = [
@@ -2296,10 +2296,10 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
 ];
 
 export const INITIAL_SETTINGS: SchoolSettings = {
-  schoolName: 'DriveEaze Driving School',
+  schoolName: 'FirstGear Driving School',
   tagline: 'Calm coaching. Confident drivers.',
   phone: '+91 22 4300 4400',
-  email: 'hello@driveeaze.edu',
+  email: 'hello@firstgear.edu',
   address: '450 Meridian Parkway, Suite 12, Westside',
   timezone: 'Asia/Kolkata',
   currency: 'INR',
@@ -2324,7 +2324,7 @@ export const INITIAL_SETTINGS: SchoolSettings = {
     taxRatePercent: 0,
     schoolGstinOrRegNo: '',
     invoiceFooterNote:
-      'Demo/school-recorded invoice for DriveEaze Driving School. Verify against official accounting records before statutory filing.',
+      'Demo/school-recorded invoice for FirstGear Driving School. Verify against official accounting records before statutory filing.',
   },
   notifications: {
     lessonReminders: true,
@@ -2340,7 +2340,7 @@ export const INITIAL_CHAT_MESSAGES: ChatMessage[] = [
   {
     id: 'cm-1',
     role: 'assistant',
-    content: 'Hi Alex, I can answer questions using your live DriveEaze revenue, expense, learner, licence, and fleet records. Pick a prompt below or ask anything specific.',
+    content: 'Hi Alex, I can answer questions using your live FirstGear revenue, expense, learner, licence, and fleet records. Pick a prompt below or ask anything specific.',
     timestamp: '09:00 AM',
   },
 ];

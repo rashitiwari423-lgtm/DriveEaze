@@ -3,12 +3,15 @@ package com.drivingschool.service;
 import com.drivingschool.dto.AuthResponse;
 import com.drivingschool.dto.LoginRequest;
 import com.drivingschool.dto.RegisterUserRequest;
+import com.drivingschool.dto.SignupRequest;
 import com.drivingschool.dto.UserSummaryResponse;
+import com.drivingschool.entity.Learner;
 import com.drivingschool.entity.Role;
 import com.drivingschool.entity.User;
 import com.drivingschool.exception.EmailAlreadyExistsException;
 import com.drivingschool.exception.ForbiddenOperationException;
 import com.drivingschool.mapper.UserMapper;
+import com.drivingschool.repository.LearnerRepository;
 import com.drivingschool.repository.UserRepository;
 import com.drivingschool.security.CustomUserDetails;
 import com.drivingschool.security.JwtService;
@@ -30,6 +33,7 @@ import java.time.Instant;
 public class AuthService {
 
     private final UserRepository userRepository;
+    private final LearnerRepository learnerRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
@@ -39,6 +43,7 @@ public class AuthService {
 
     public AuthService(
             UserRepository userRepository,
+            LearnerRepository learnerRepository,
             PasswordEncoder passwordEncoder,
             AuthenticationManager authenticationManager,
             JwtService jwtService,
@@ -47,6 +52,7 @@ public class AuthService {
             @Value("${app.auth.lockout-duration-minutes:15}") long lockoutDurationMinutes
     ) {
         this.userRepository = userRepository;
+        this.learnerRepository = learnerRepository;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
@@ -132,6 +138,49 @@ public class AuthService {
         user.setActive(true);
 
         User saved = userRepository.save(user);
+        return userMapper.toSummary(saved);
+    }
+
+    /**
+     * Public learner self-registration. Always assigns Role.LEARNER and creates/links a Learner profile.
+     */
+    @Transactional
+    public UserSummaryResponse signupLearner(SignupRequest request) {
+        String normalizedEmail = request.email().trim().toLowerCase();
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new EmailAlreadyExistsException("An account with this email already exists.");
+        }
+
+        String trimmedName = request.fullName().trim();
+        String trimmedPhone = request.phone().trim();
+
+        Learner existingLearner = learnerRepository.findByEmailIgnoreCase(normalizedEmail).orElse(null);
+        if (existingLearner != null && existingLearner.getUser() != null) {
+            throw new EmailAlreadyExistsException("An account with this email already exists.");
+        }
+
+        User user = new User();
+        user.setFullName(trimmedName);
+        user.setEmail(normalizedEmail);
+        user.setPhone(trimmedPhone);
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setRole(Role.LEARNER);
+        user.setActive(true);
+        User saved = userRepository.save(user);
+
+        if (existingLearner != null) {
+            existingLearner.setUser(saved);
+            learnerRepository.save(existingLearner);
+        } else {
+            Learner learner = new Learner();
+            learner.setUser(saved);
+            learner.setFullName(trimmedName);
+            learner.setEmail(normalizedEmail);
+            learner.setPhone(trimmedPhone);
+            learner.setActive(true);
+            learnerRepository.save(learner);
+        }
+
         return userMapper.toSummary(saved);
     }
 

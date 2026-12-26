@@ -298,7 +298,7 @@ const ROLE_MATRIX_ROWS = [
   { capability: 'Suspicious Activity Review Queue', owner: true, staff: false, instructor: false, learner: false },
 ] as const;
 
-const WHY_DRIVEEAZE = [
+const WHY_FIRSTGEAR = [
   'Centralized Operations',
   'Better Organization',
   'Digital Progress Records',
@@ -741,7 +741,7 @@ export const LandingPage: React.FC<{ initialSection?: PublicSectionId }> = ({ in
                 data-fg-hero="eyebrow"
                 className="text-xs sm:text-[13px] font-semibold tracking-wide text-[#E8B94F]"
               >
-                DriveEaze Driving School Management
+                FirstGear Driving School Management
               </p>
 
               <h1
@@ -824,7 +824,7 @@ export const LandingPage: React.FC<{ initialSection?: PublicSectionId }> = ({ in
             <div className="grid grid-cols-1 gap-14 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-6 space-y-7">
                 <div data-fg-reveal-item className="space-y-3">
-                  <p className="text-xs font-semibold text-[#705987]">About DriveEaze</p>
+                  <p className="text-xs font-semibold text-[#705987]">About FirstGear</p>
                   <h2
                     className="font-display font-bold tracking-[-0.03em] text-[#29242F]"
                     style={{ fontSize: 'clamp(1.95rem, 3.6vw, 3rem)', lineHeight: 1.07 }}
@@ -834,7 +834,7 @@ export const LandingPage: React.FC<{ initialSection?: PublicSectionId }> = ({ in
                 </div>
 
                 <p data-fg-reveal-item className="max-w-xl text-[15.5px] leading-relaxed text-[#5B5560]">
-                  Coordinating learners, instructors, dual-control cars, RTO appointments, and fee instalments should not require five disconnected apps. DriveEaze brings every workflow into one clean operational surface.
+                  Coordinating learners, instructors, dual-control cars, RTO appointments, and fee instalments should not require five disconnected apps. FirstGear brings every workflow into one clean operational surface.
                 </p>
 
                 <ul
@@ -1068,7 +1068,7 @@ export const LandingPage: React.FC<{ initialSection?: PublicSectionId }> = ({ in
 
               <div
                 role="tablist"
-                aria-label="Preview DriveEaze features"
+                aria-label="Preview FirstGear features"
                 className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[#EFE9DA] p-1"
               >
                 {SHOWCASE_TABS.map((tab) => {
@@ -1284,8 +1284,8 @@ export const LandingPage: React.FC<{ initialSection?: PublicSectionId }> = ({ in
           </div>
         </section>
 
-        {/* ---------- 8. WHY DRIVEEAZE SPLIT WITH GSAP PARALLAX ---------- */}
-        <section id="why-driveeaze" data-fg-parallax-wrap className="bg-[#FAF7ED]">
+        {/* ---------- 8. WHY FIRSTGEAR SPLIT WITH GSAP PARALLAX ---------- */}
+        <section id="why-firstgear" data-fg-parallax-wrap className="bg-[#FAF7ED]">
           <div className="grid grid-cols-1 lg:grid-cols-2">
             <div className="overflow-hidden min-h-[340px] lg:min-h-[560px] bg-[#23182F]">
               <div data-fg-parallax-y="28" className="h-[116%] -mt-[8%] w-full">
@@ -1300,7 +1300,7 @@ export const LandingPage: React.FC<{ initialSection?: PublicSectionId }> = ({ in
             <div className="flex flex-col justify-center px-6 py-16 sm:px-12 lg:px-16 lg:py-24">
               <div className="max-w-lg space-y-7">
                 <div className="space-y-2.5">
-                  <p className="text-xs font-semibold text-[#705987]">Why DriveEaze</p>
+                  <p className="text-xs font-semibold text-[#705987]">Why FirstGear</p>
                   <h2
                     className="font-display font-bold tracking-[-0.03em] text-[#29242F]"
                     style={{ fontSize: 'clamp(1.85rem, 3vw, 2.6rem)', lineHeight: 1.1 }}
@@ -1310,7 +1310,7 @@ export const LandingPage: React.FC<{ initialSection?: PublicSectionId }> = ({ in
                 </div>
 
                 <ul className="divide-y divide-[#E2DACB] border-y border-[#E2DACB]">
-                  {WHY_DRIVEEAZE.map((benefit, idx) => (
+                  {WHY_FIRSTGEAR.map((benefit, idx) => (
                     <li
                       key={benefit}
                       className="flex items-center justify-between py-3.5 text-sm font-medium text-[#29242F]"
@@ -1352,7 +1352,7 @@ export const LandingPage: React.FC<{ initialSection?: PublicSectionId }> = ({ in
                     className="font-display font-bold tracking-[-0.03em] text-[#29242F]"
                     style={{ fontSize: 'clamp(1.9rem, 3.2vw, 2.75rem)', lineHeight: 1.08 }}
                   >
-                    Start a conversation about DriveEaze.
+                    Start a conversation about FirstGear.
                   </h2>
                   <p className="max-w-md text-sm leading-relaxed text-[#5B5560]">
                     Share a few details about your driving school and the workflows you want to simplify. This form validates locally in frontend demo mode.

@@ -14,15 +14,15 @@ import type {
  * and scope notifications by authenticated JWT role/user.
  */
 export const phase11Api = {
-  // Progress Sharing
-  generateShareLink: async (learnerId: string, expiresAt: string, permissions: SharePermissions) =>
-    apiClient.post(`/progress-share/${learnerId}/generate`, { expiresAt, permissions }),
-  revokeShareLink: async (learnerId: string, reason?: string) =>
-    apiClient.post(`/progress-share/${learnerId}/revoke`, { reason }),
+  // Progress Sharing (aligned to Spring Boot ProgressShareController)
+  generateShareLink: async (learnerId: string, expiryDays?: number) =>
+    apiClient.post(`/learners/${learnerId}/progress-share`, { expiryDays }),
+  revokeShareLink: async (shareId: string) =>
+    apiClient.patch(`/progress-share/${shareId}/revoke`),
   updateSharePermissions: async (learnerId: string, permissions: SharePermissions) =>
-    apiClient.patch(`/progress-share/${learnerId}/permissions`, { permissions }),
+    apiClient.patch(`/learners/${learnerId}/progress-share`, { permissions }),
   fetchPublicReport: async (token: string) =>
-    apiClient.get(`/public/progress/${encodeURIComponent(token)}`),
+    apiClient.get(`/shared/progress/${encodeURIComponent(token)}`),
 
   // Suspicious Activity Monitoring (Fraud Detection)
   listFraudAlerts: async () => apiClient.get<FraudAlert[]>(apiEndpoints.fraudAlerts),
@@ -33,8 +33,8 @@ export const phase11Api = {
   triggerDetectionScan: async () =>
     apiClient.post<FraudAlert[]>(`${apiEndpoints.fraudAlerts}/scan`),
 
-  // Notifications
-  listNotifications: async () => apiClient.get<NotificationItem[]>('/notifications'),
+  // Notifications (aligned to Spring Boot NotificationController)
+  listNotifications: async () => apiClient.get<NotificationItem[]>('/notifications/me'),
   markRead: async (id: string) => apiClient.patch(`/notifications/${id}/read`),
   markAllRead: async () => apiClient.post('/notifications/read-all'),
   deleteNotification: async (id: string) => apiClient.delete(`/notifications/${id}`),

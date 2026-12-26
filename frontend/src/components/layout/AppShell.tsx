@@ -105,7 +105,7 @@ const ROUTE_TITLES: Record<string, { title: string; breadcrumb: string }> = {
   '/pnl': { title: 'Profit & Loss', breadcrumb: 'Finance / P&L Statement' },
   '/fraud-alerts': { title: 'Suspicious Activity', breadcrumb: 'Intelligence / Review Queue' },
   '/notifications': { title: 'Notifications', breadcrumb: 'System / Notification Center' },
-  '/chatbot': { title: 'DriveEaze Assistant', breadcrumb: 'Intelligence / Chatbot' },
+  '/chatbot': { title: 'FirstGear Assistant', breadcrumb: 'Intelligence / Chatbot' },
   '/settings': { title: 'Settings', breadcrumb: 'System / Settings' },
   '/help': { title: 'Help Center', breadcrumb: 'System / Support' },
 };
@@ -206,7 +206,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 ? { title: 'Lesson Details', breadcrumb: 'Operations / Lessons / Details' }
                 : location.pathname.startsWith('/logbook/')
                   ? { title: 'Digital Logbook', breadcrumb: 'Learning / Logbook' }
-                  : { title: 'DriveEaze', breadcrumb: 'Workspace' });
+                  : { title: 'FirstGear', breadcrumb: 'Workspace' });
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -240,7 +240,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     <div className="flex h-full flex-col justify-between bg-gradient-to-b from-[#49365F] to-[#382747] text-white">
       <div className="flex flex-col min-h-0 flex-1">
         <div className={`flex items-center justify-between px-4 pt-5 pb-4 ${collapsed && !isMobile ? 'justify-center px-2' : ''}`}>
-          <NavLink to="/" onClick={() => setMobileOpen(false)} aria-label="DriveEaze Home">
+          <NavLink to="/" onClick={() => setMobileOpen(false)} aria-label="FirstGear Home">
             <BrandLogo collapsed={collapsed && !isMobile} />
           </NavLink>
           {isMobile ? (
@@ -664,7 +664,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         </header>
 
-        {/* Rounded Warm Cream Workspace Sheet (matching attached DriveEaze reference) */}
+        {/* Rounded Warm Cream Workspace Sheet (matching attached FirstGear reference) */}
         <main className="flex-1 bg-[#FAF7ED] px-4 py-5 sm:px-6 lg:px-7 lg:rounded-tl-[28px] shadow-[inset_0_2px_10px_rgba(41,36,47,0.04)] min-h-[calc(100vh-72px)]">
           <div ref={pageRef} className="mx-auto max-w-[1380px]">
             {children}

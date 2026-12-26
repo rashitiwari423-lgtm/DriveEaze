@@ -367,7 +367,7 @@ export const InstructorFormModal: React.FC<InstructorFormModalProps> = ({
           <InputField
             label="Email"
             type="email"
-            placeholder="name@driveeaze.edu"
+            placeholder="name@firstgear.edu"
             error={errors.email?.message}
             {...register('email')}
           />

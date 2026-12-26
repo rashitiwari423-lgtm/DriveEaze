@@ -90,7 +90,7 @@ export function generatePhase12ChatReply(
     return {
       sourceMode: 'demo-local',
       blocked: true,
-      text: 'The DriveEaze business assistant is restricted to authorized school staff and owners. You can view your personal training progress in your Digital Logbook.',
+      text: 'The FirstGear business assistant is restricted to authorized school staff and owners. You can view your personal training progress in your Digital Logbook.',
       links: [{ label: 'Open My Logbook', to: '/logbook' }],
     };
   }
@@ -544,7 +544,7 @@ export function generatePhase12ChatReply(
     sourceMode: 'demo-local',
     text:
       role === 'owner'
-        ? `I could not match that phrasing to a specific metric. In this demo mode, I answer read-only questions strictly from live DriveEaze records for revenue, expenses, profit & loss, learners, pending payments, instructors, vehicles, bookings, course freezes, licences, and suspicious activity alerts.`
+        ? `I could not match that phrasing to a specific metric. In this demo mode, I answer read-only questions strictly from live FirstGear records for revenue, expenses, profit & loss, learners, pending payments, instructors, vehicles, bookings, course freezes, licences, and suspicious activity alerts.`
         : `I can answer operational read-only questions about active learners, bookings, vehicle maintenance, course freezes, and expiring licences based on your role permissions.`,
     links: [{ label: 'Open Reports', to: '/reports' }],
   };

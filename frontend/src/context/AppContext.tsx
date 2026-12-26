@@ -139,18 +139,17 @@ import {
   resolveSharePermissions,
 } from '../utils/phase11';
 import { generatePhase12ChatReply } from '../services/chatbotService';
-import { AUTH_TOKEN_KEY, USE_LIVE_API, authApi } from '../services/api';
+import { getStoredToken, setUnauthorizedCallback } from '../services/api';
+import {
+  backendAuthLogin,
+  backendAuthLogout,
+  backendAuthMe,
+  backendChatQuery,
+  backendMutations,
+  hydrateAllFromBackend,
+} from '../services/backendSync';
 
-const STORAGE_KEY = 'driveeaze_state_v7';
-const VALID_ROLES: UserRole[] = ['owner', 'staff', 'instructor', 'learner'];
-
-function sanitizeRole(role: unknown): UserRole {
-  if (typeof role === 'string') {
-    const lower = role.toLowerCase() as UserRole;
-    if (VALID_ROLES.includes(lower)) return lower;
-  }
-  return 'owner';
-}
+const STORAGE_KEY = 'firstgear_state_v7';
 
 interface ToastMessage {
   id: string;
@@ -162,7 +161,6 @@ interface ToastMessage {
 interface PersistedState {
   isAuthenticated: boolean;
   role: UserRole;
-  authenticatedProfile?: UserProfile | null;
   courses: Course[];
   vehicles: Vehicle[];
   instructors: Instructor[];
@@ -193,8 +191,7 @@ function loadInitialState(): PersistedState {
       if (parsed.learners && parsed.bookings && parsed.vehicles) {
         return {
           isAuthenticated: parsed.isAuthenticated ?? false,
-          role: sanitizeRole(parsed.role),
-          authenticatedProfile: parsed.authenticatedProfile ?? null,
+          role: parsed.role ?? 'owner',
           courses: (parsed.courses ?? INITIAL_COURSES).map((c) => ({
             ...c,
             pricingType: c.pricingType ?? 'Package',
@@ -274,7 +271,6 @@ function loadInitialState(): PersistedState {
   return {
     isAuthenticated: false,
     role: 'owner',
-    authenticatedProfile: null,
     courses: INITIAL_COURSES,
     vehicles: INITIAL_VEHICLES,
     instructors: INITIAL_INSTRUCTORS,
@@ -306,7 +302,9 @@ interface AppContextValue extends PersistedState {
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
   setRole: (role: UserRole) => void;
-  login: (role: UserRole, profileOverride?: UserProfile) => void;
+  login: (role: UserRole) => void;
+  loginWithCredentials: (email: string, password: string) => Promise<UserProfile>;
+  refreshFromBackend: () => Promise<void>;
   logout: () => void;
   resetDemoData: () => void;
 
@@ -665,8 +663,56 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<PersistedState>(loadInitialState);
+  const [backendUser, setBackendUser] = useState<UserProfile | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [quickBookingOpen, setQuickBookingOpen] = useState(false);
+
+  const applyHydratedData = async (role: UserRole) => {
+    const data = await hydrateAllFromBackend(role);
+    setState((prev) => ({
+      ...prev,
+      courses: data.courses.length > 0 ? data.courses : prev.courses,
+      vehicles: data.vehicles.length > 0 ? data.vehicles : prev.vehicles,
+      instructors: data.instructors.length > 0 ? data.instructors : prev.instructors,
+      learners: data.learners,
+      bookings: data.bookings,
+      enquiries: data.enquiries,
+      payments: data.payments,
+      expenses: data.expenses,
+      fraudAlerts: data.fraudAlerts,
+      notifications: data.notifications,
+      rtoAppointments: data.rtoAppointments,
+      licenceApplications: data.licenceApplications,
+    }));
+  };
+
+  useEffect(() => {
+    setUnauthorizedCallback(() => {
+      setBackendUser(null);
+      setState((prev) => ({ ...prev, isAuthenticated: false }));
+    });
+    return () => setUnauthorizedCallback(null);
+  }, []);
+
+  useEffect(() => {
+    if (!getStoredToken()) return;
+    let active = true;
+    backendAuthMe()
+      .then(async (profile) => {
+        if (!active) return;
+        setBackendUser(profile);
+        setState((prev) => ({ ...prev, isAuthenticated: true, role: profile.role }));
+        await applyHydratedData(profile.role);
+      })
+      .catch(() => {
+        if (!active) return;
+        setBackendUser(null);
+        setState((prev) => ({ ...prev, isAuthenticated: false }));
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -676,10 +722,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [state]);
 
-  const currentUser = useMemo(
-    () => state.authenticatedProfile ?? ROLE_USERS[state.role] ?? ROLE_USERS.owner,
-    [state.authenticatedProfile, state.role],
-  );
+  const currentUser = useMemo(() => backendUser ?? ROLE_USERS[state.role], [backendUser, state.role]);
 
   const pushToast = (toast: Omit<ToastMessage, 'id'>) => {
     const id = `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -711,38 +754,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ];
 
   const setRole = (role: UserRole) => {
-    setState((prev) => ({ ...prev, role, authenticatedProfile: null }));
+    setState((prev) => ({ ...prev, role }));
     pushToast({
       title: `Switched to ${ROLE_USERS[role].roleLabel}`,
-      description: `Viewing DriveEaze as ${ROLE_USERS[role].name}.`,
+      description: `Viewing FirstGear as ${ROLE_USERS[role].name}.`,
       tone: 'info',
     });
   };
 
-  const login = (role: UserRole, profileOverride?: UserProfile) => {
-    const activeUser = profileOverride ?? ROLE_USERS[role] ?? ROLE_USERS.owner;
-    setState((prev) => ({
-      ...prev,
-      isAuthenticated: true,
-      role,
-      authenticatedProfile: profileOverride ?? null,
-    }));
+  const login = (role: UserRole) => {
+    setState((prev) => ({ ...prev, isAuthenticated: true, role }));
     pushToast({
-      title: `Welcome back, ${activeUser.name.split(' ')[0]}!`,
-      description: `Signed in as ${activeUser.roleLabel}.`,
+      title: `Welcome back, ${ROLE_USERS[role].name.split(' ')[0]}!`,
+      description: `Signed in as ${ROLE_USERS[role].roleLabel}.`,
       tone: 'success',
     });
   };
 
+  const loginWithCredentials = async (email: string, password: string): Promise<UserProfile> => {
+    const { profile } = await backendAuthLogin(email, password);
+    setBackendUser(profile);
+    setState((prev) => ({ ...prev, isAuthenticated: true, role: profile.role }));
+    await applyHydratedData(profile.role);
+    pushToast({
+      title: `Welcome back, ${profile.name.split(' ')[0]}!`,
+      description: `Signed in as ${profile.roleLabel}.`,
+      tone: 'success',
+    });
+    return profile;
+  };
+
+  const refreshFromBackend = async () => {
+    if (!getStoredToken()) return;
+    await applyHydratedData(state.role);
+  };
+
   const logout = () => {
-    if (USE_LIVE_API) {
-      authApi.logout().catch(() => {
-        // Proceed with clearing local session even if server call fails
-      });
-    } else {
-      localStorage.removeItem(AUTH_TOKEN_KEY);
-    }
-    setState((prev) => ({ ...prev, isAuthenticated: false, authenticatedProfile: null }));
+    void backendAuthLogout();
+    setBackendUser(null);
+    setState((prev) => ({ ...prev, isAuthenticated: false }));
   };
 
   const resetDemoData = () => {
@@ -1150,6 +1200,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ]
         : prev.notifications,
     }));
+    if (getStoredToken()) {
+      void backendMutations.cancelLesson(id)
+        .catch((err: Error) => pushToast({ title: 'Backend sync failed', description: err.message, tone: 'danger' }));
+    }
     pushToast({
       title: `Booking ${target?.bookingCode ?? ''} cancelled`.trim(),
       description: cleanReason,
@@ -1560,6 +1614,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ),
       activities: prependActivity(prev, 'learner', 'New learner enrolled', learner.name),
     }));
+    if (getStoredToken()) {
+      void backendMutations.createLearner({
+        fullName: learner.name,
+        phone: learner.phone,
+        email: learner.email,
+        address: learner.address,
+        pickupLocation: learner.pickupLocation,
+        dateOfBirth: learner.dateOfBirth,
+      }).then(() => applyHydratedData(state.role))
+        .catch((err: Error) => pushToast({ title: 'Backend sync failed', description: err.message, tone: 'danger' }));
+    }
     pushToast({ title: `${learner.name} enrolled`, tone: 'success' });
     return learner;
   };
@@ -2327,6 +2392,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       followUps: [],
     };
     setState((prev) => ({ ...prev, enquiries: [enquiry, ...prev.enquiries] }));
+    if (getStoredToken()) {
+      const courseName = state.courses.find((c) => c.id === enquiry.interestedCourseId)?.name ?? 'Car Learner';
+      void backendMutations.createEnquiry({
+        name: enquiry.name,
+        phone: enquiry.phone,
+        email: enquiry.email,
+        courseName,
+        vehicleType: enquiry.preferredVehicle,
+        notes: enquiry.notes,
+      }).then(() => applyHydratedData(state.role))
+        .catch((err: Error) => pushToast({ title: 'Backend sync failed', description: err.message, tone: 'danger' }));
+    }
     pushToast({ title: `Enquiry added for ${enquiry.name}`, tone: 'success' });
     return enquiry;
   };
@@ -2347,6 +2424,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         e.id === id ? { ...e, status, ...(trialDate ? { trialDate } : {}) } : e,
       ),
     }));
+    if (getStoredToken()) {
+      void backendMutations.updateEnquiryStatus(id, status)
+        .catch((err: Error) => pushToast({ title: 'Backend sync failed', description: err.message, tone: 'danger' }));
+    }
     pushToast({ title: `Enquiry moved to ${status}`, tone: 'info' });
   };
 
@@ -3897,6 +3978,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         `${id} · ${cleanNote}`,
       ),
     }));
+    if (getStoredToken()) {
+      void backendMutations.reviewFraudAlert(id, status)
+        .catch((err: Error) => pushToast({ title: 'Backend sync failed', description: err.message, tone: 'danger' }));
+    }
     pushToast({ title: `Alert updated to ${status}`, tone: 'info' });
   };
 
@@ -4062,6 +4147,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...prev,
       chatMessages: [...prev.chatMessages, userMsg, assistantMsg],
     }));
+    if (getStoredToken()) {
+      void backendChatQuery(query)
+        .then((answer) => {
+          setState((prev) => ({
+            ...prev,
+            chatMessages: prev.chatMessages.map((m) =>
+              m.id === assistantMsg.id ? { ...m, content: answer } : m,
+            ),
+          }));
+        })
+        .catch(() => {
+          // Keep local fallback reply if backend chat endpoint denies role or is offline
+        });
+    }
   };
 
   const clearChat = () => {
@@ -4876,6 +4975,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         dismissToast,
         setRole,
         login,
+        loginWithCredentials,
+        refreshFromBackend,
         logout,
         resetDemoData,
         addBooking,

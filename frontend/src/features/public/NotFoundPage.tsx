@@ -14,7 +14,7 @@ export const NotFoundPage: React.FC = () => (
         We couldn’t find that page.
       </h1>
       <p className="mt-3 max-w-md text-sm leading-relaxed text-[#5B5560]">
-        The link you opened may have moved or no longer exists. Return to the DriveEaze homepage or open the portal directory to continue.
+        The link you opened may have moved or no longer exists. Return to the FirstGear homepage or open the portal directory to continue.
       </p>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <Link

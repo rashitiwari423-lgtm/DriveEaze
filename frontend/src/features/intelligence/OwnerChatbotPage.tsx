@@ -69,7 +69,7 @@ export const OwnerChatbotPage: React.FC = () => {
       <EmptyState
         icon={<ShieldAlert className="h-5 w-5" />}
         title="Assistant Restricted"
-        description="The DriveEaze business assistant is only available to school owners and authorized staff. Review your personal training progress in your Digital Logbook."
+        description="The FirstGear business assistant is only available to school owners and authorized staff. Review your personal training progress in your Digital Logbook."
         action={
           <Link
             to="/logbook"
@@ -104,8 +104,8 @@ export const OwnerChatbotPage: React.FC = () => {
     <div ref={rootRef} className="flex flex-col gap-4 max-w-5xl">
       <div data-fg-reveal>
         <PageHeader
-          title="DriveEaze AI Assistant"
-          subtitle="Ask natural-language questions grounded strictly in live DriveEaze school records (read-only)."
+          title="FirstGear AI Assistant"
+          subtitle="Ask natural-language questions grounded strictly in live FirstGear school records (read-only)."
           actions={
             <div className="flex items-center gap-2">
               <StatusLabel label="Read-Only" tone="purple" />
@@ -184,7 +184,7 @@ export const OwnerChatbotPage: React.FC = () => {
                   {m.role === 'assistant' && (
                     <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[#49365F]">
                       <span className="inline-flex items-center gap-1.5">
-                        <Bot className="h-3.5 w-3.5" /> DriveEaze Assistant · {m.timestamp}
+                        <Bot className="h-3.5 w-3.5" /> FirstGear Assistant · {m.timestamp}
                       </span>
                       {m.sourceMode === 'demo-local' && (
                         <span className="font-normal text-[10px] text-[#77717B]">
@@ -343,7 +343,7 @@ export const OwnerChatbotPage: React.FC = () => {
           {thinking && (
             <div className="flex justify-start">
               <div className="rounded-2xl bg-[#FAF7ED] border border-[#EAE5DC] px-4 py-2.5 text-xs text-[#77717B]">
-                Querying authorized DriveEaze records...
+                Querying authorized FirstGear records...
               </div>
             </div>
           )}
@@ -365,7 +365,7 @@ export const OwnerChatbotPage: React.FC = () => {
                 ? 'Ask about revenue, expenses, net profit, learners, or fleet...'
                 : 'Ask about bookings, learners, vehicles, or licence expiry...'
             }
-            aria-label="Ask DriveEaze assistant"
+            aria-label="Ask FirstGear assistant"
             className="h-11 flex-1 rounded-xl border border-[#EAE5DC] bg-[#FAF7ED] px-4 text-sm focus:border-[#49365F] focus:outline-none"
           />
           <Button type="submit" variant="primary" className="h-11 px-5" disabled={thinking}>

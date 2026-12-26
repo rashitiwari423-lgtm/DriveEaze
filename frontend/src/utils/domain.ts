@@ -570,7 +570,7 @@ export function generateChatbotReply(
   }
 
   return {
-    text: `Here is a live snapshot of DriveEaze: ${data.learners.length} learners enrolled, ${data.instructors.filter((i) => i.status === 'Active').length} active instructors, ${formatCurrency(rev.totalRevenue)} collected revenue, and ${data.vehicles.filter((v) => v.status === 'Available').length} vehicles ready for dispatch. Ask about revenue, expenses, pending payments, licences, courses, or fleet upkeep for deeper breakdowns.`,
+    text: `Here is a live snapshot of FirstGear: ${data.learners.length} learners enrolled, ${data.instructors.filter((i) => i.status === 'Active').length} active instructors, ${formatCurrency(rev.totalRevenue)} collected revenue, and ${data.vehicles.filter((v) => v.status === 'Available').length} vehicles ready for dispatch. Ask about revenue, expenses, pending payments, licences, courses, or fleet upkeep for deeper breakdowns.`,
       card: {
         title: 'Operations Snapshot',
         metrics: [
@@ -2852,7 +2852,7 @@ export const DEFAULT_INVOICE_TAX: InvoiceTaxSettings = {
   taxRatePercent: 0,
   schoolGstinOrRegNo: '',
   invoiceFooterNote:
-    'Demo/school-recorded invoice for DriveEaze Driving School. Verify against official accounting records before statutory filing.',
+    'Demo/school-recorded invoice for FirstGear Driving School. Verify against official accounting records before statutory filing.',
 };
 
 export function generateInvoiceNumber(existing: Payment[], year = '2026'): string {

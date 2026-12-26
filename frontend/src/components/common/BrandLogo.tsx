@@ -26,7 +26,7 @@ export const BrandLogo: React.FC<{ collapsed?: boolean; darkText?: boolean }> = 
               darkText ? 'text-[#29242F]' : 'text-white'
             }`}
           >
-            DriveEaze
+            FirstGear
           </div>
           <div
             className={`text-[12px] font-medium whitespace-nowrap ${

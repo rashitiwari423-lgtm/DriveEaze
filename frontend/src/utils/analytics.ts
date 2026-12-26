@@ -744,7 +744,7 @@ export function exportAnalyticsCsv(
         Math.max(0, p.status === 'Paid' || p.status === 'Partially Paid' ? p.amount - (p.refundedAmount ?? 0) : 0),
       ];
     });
-    const filename = `driveeaze-revenue-${stamp}.csv`;
+    const filename = `firstgear-revenue-${stamp}.csv`;
     downloadCsvFile(
       filename,
       ['Invoice', 'Date', 'Learner', 'Course', 'Method', 'Status', 'Gross Amount', 'Refunded', 'Net Collected'],
@@ -765,7 +765,7 @@ export function exportAnalyticsCsv(
       e.recordedBy ?? 'Owner',
       e.amount,
     ]);
-    const filename = `driveeaze-expenses-${stamp}.csv`;
+    const filename = `firstgear-expenses-${stamp}.csv`;
     downloadCsvFile(
       filename,
       ['Expense ID', 'Title', 'Category', 'Date', 'Vendor', 'Payment Method', 'Status', 'Recorded By', 'Amount'],
@@ -788,7 +788,7 @@ export function exportAnalyticsCsv(
       ['Net Profit (Recognized Revenue - Recorded Expenses)', pnl.netProfit, formatCurrency(pnl.netProfit)],
       ['Profit Margin (%)', `${pnl.profitMarginPct}%`, ''],
     ];
-    const filename = `driveeaze-pnl-${stamp}.csv`;
+    const filename = `firstgear-pnl-${stamp}.csv`;
     downloadCsvFile(filename, ['Metric', 'Numeric Value', 'Formatted'], rows);
     return { ok: true, filename, rowCount: rows.length };
   }
@@ -807,7 +807,7 @@ export function exportAnalyticsCsv(
         l.totalLessons,
       ];
     });
-    const filename = `driveeaze-learners-${stamp}.csv`;
+    const filename = `firstgear-learners-${stamp}.csv`;
     downloadCsvFile(
       filename,
       ['Learner Code', 'Learner Name', 'Course', 'Enrollment Date', 'Status', 'Completed Lessons', 'Total Lessons'],
@@ -833,7 +833,7 @@ export function exportAnalyticsCsv(
       r.absentCount,
       `${r.completionRatePct}%`,
     ]);
-    const filename = `driveeaze-instructors-${stamp}.csv`;
+    const filename = `firstgear-instructors-${stamp}.csv`;
     downloadCsvFile(
       filename,
       ['Instructor', 'Status', 'Assigned Learners', 'Total Lessons', 'Completed', 'Cancelled', 'Present', 'Late', 'Absent', 'Completion Rate'],
@@ -859,7 +859,7 @@ export function exportAnalyticsCsv(
         b.attendance,
       ];
     });
-    const filename = `driveeaze-bookings-${stamp}.csv`;
+    const filename = `firstgear-bookings-${stamp}.csv`;
     downloadCsvFile(
       filename,
       ['Booking Code', 'Date', 'Time Window', 'Lesson Type', 'Learner', 'Instructor', 'Vehicle', 'Status', 'Attendance'],
@@ -878,7 +878,7 @@ export function exportAnalyticsCsv(
     `${v.utilizationPct}%`,
     role === 'owner' ? v.maintenanceCost : 'Restricted',
   ]);
-  const filename = `driveeaze-vehicles-${stamp}.csv`;
+  const filename = `firstgear-vehicles-${stamp}.csv`;
   downloadCsvFile(
     filename,
     ['Vehicle', 'Registration', 'Status', 'Bookings', 'Completed', 'Replacements', 'Utilization', 'Maintenance Cost'],

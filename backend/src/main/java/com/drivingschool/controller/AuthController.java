@@ -4,6 +4,7 @@ import com.drivingschool.dto.AuthResponse;
 import com.drivingschool.dto.LoginRequest;
 import com.drivingschool.dto.LogoutResponse;
 import com.drivingschool.dto.RegisterUserRequest;
+import com.drivingschool.dto.SignupRequest;
 import com.drivingschool.dto.UserSummaryResponse;
 import com.drivingschool.security.CustomUserDetails;
 import com.drivingschool.service.AuthService;
@@ -34,6 +35,12 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
+    }
+
+    @PostMapping("/signup")
+    public ResponseEntity<UserSummaryResponse> signup(@Valid @RequestBody SignupRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(authService.signupLearner(request));
     }
 
     @PostMapping("/register")

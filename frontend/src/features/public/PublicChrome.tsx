@@ -60,7 +60,7 @@ export const ResilientPhoto: React.FC<{
   className?: string;
   loading?: 'eager' | 'lazy';
   fallbackLabel?: string;
-}> = ({ src, alt, className = '', loading = 'lazy', fallbackLabel = 'DriveEaze Driving School' }) => {
+}> = ({ src, alt, className = '', loading = 'lazy', fallbackLabel = 'FirstGear Driving School' }) => {
   const [errored, setErrored] = useState(false);
 
   if (errored) {
@@ -185,7 +185,7 @@ export const PublicNavbar: React.FC<{
                 onSectionNavigate('home');
               }
             }}
-            aria-label="DriveEaze home"
+            aria-label="FirstGear home"
             className="flex shrink-0 items-center"
           >
             <BrandLogo darkText={!overDark} />
@@ -462,7 +462,7 @@ export const PublicFooter: React.FC<{
       <div className="mx-auto max-w-[1360px] px-5 py-16 sm:px-8 lg:px-10">
         <div className="grid grid-cols-1 gap-12 md:grid-cols-12">
           <div className="md:col-span-5 space-y-5">
-            <Link to="/" className="inline-block w-fit" aria-label="DriveEaze home">
+            <Link to="/" className="inline-block w-fit" aria-label="FirstGear home">
               <BrandLogo />
             </Link>
             <p className="max-w-sm text-sm leading-relaxed text-white/65">
@@ -504,7 +504,7 @@ export const PublicFooter: React.FC<{
         </div>
 
         <div className="mt-14 flex flex-col gap-4 border-t border-white/10 pt-6 text-xs text-white/55 sm:flex-row sm:items-center sm:justify-between">
-          <p>&copy; {new Date().getFullYear()} DriveEaze Driving School Platform.</p>
+          <p>&copy; {new Date().getFullYear()} FirstGear Driving School Platform.</p>
           <div className="flex items-center gap-6">
             <button
               type="button"

@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { USE_LIVE_API, authApi } from '../../services/api';
 import type { UserRole } from '../../types';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { Button, InputField } from '../../components/common/UI';
@@ -11,10 +10,10 @@ import { CRAFT_EASE } from '../../components/motion/CraftPrimitives';
 import portalRoadImg from '../../assets/images/portal_driving_road_1798315162817.jpg';
 
 const ROLE_EMAILS: Record<UserRole, string> = {
-  owner: 'alex.morgan@driveeaze.edu',
-  staff: 'maya.patel@driveeaze.edu',
-  instructor: 'sarah.j@driveeaze.edu',
-  learner: 'emily.white@mail.com',
+  owner: 'owner@demo.driveeaze.local',
+  staff: 'staff1@demo.driveeaze.local',
+  instructor: 'amit@demo.driveeaze.local',
+  learner: 'aarav@demo.driveeaze.local',
 };
 
 const ROLE_TITLES: Record<UserRole, string> = {
@@ -39,7 +38,7 @@ const AuthLayout: React.FC<{ title: string; subtitle: string; children: React.Re
         All Portals
       </Link>
       <Link to="/" className="font-medium hover:text-white transition-colors">
-        Back to DriveEaze website
+        Back to FirstGear website
       </Link>
     </div>
 
@@ -58,7 +57,7 @@ const AuthLayout: React.FC<{ title: string; subtitle: string; children: React.Re
           className="absolute inset-0 h-full w-full object-cover opacity-30"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#23182F] via-[#2B1D3B]/70 to-[#23182F]/80" />
-        <Link to="/" className="relative z-10 w-fit" aria-label="DriveEaze home">
+        <Link to="/" className="relative z-10 w-fit" aria-label="FirstGear home">
           <BrandLogo />
         </Link>
         <div className="relative z-10 space-y-3">
@@ -66,14 +65,14 @@ const AuthLayout: React.FC<{ title: string; subtitle: string; children: React.Re
             Run every lesson, car, and learner with calm clarity.
           </h2>
           <p className="text-sm text-white/78 leading-relaxed">
-            DriveEaze unifies scheduling, dual-control fleet dispatch, RTO readiness, digital logbooks, and fee collection inside one connected workspace.
+            FirstGear unifies scheduling, dual-control fleet dispatch, RTO readiness, digital logbooks, and fee collection inside one connected workspace.
           </p>
         </div>
-        <p className="relative z-10 text-xs font-medium text-[#E8B94F]">DriveEaze Driving School Platform</p>
+        <p className="relative z-10 text-xs font-medium text-[#E8B94F]">FirstGear Driving School Platform</p>
       </div>
       <div className="flex flex-col justify-center p-7 sm:p-10">
         <div className="mb-6 md:hidden">
-          <Link to="/" className="w-fit inline-block" aria-label="DriveEaze home">
+          <Link to="/" className="w-fit inline-block" aria-label="FirstGear home">
             <BrandLogo darkText />
           </Link>
         </div>
@@ -86,48 +85,38 @@ const AuthLayout: React.FC<{ title: string; subtitle: string; children: React.Re
 );
 
 export const LoginPage: React.FC<{ initialRole?: UserRole }> = ({ initialRole }) => {
-  const { login, isAuthenticated, role: activeRole } = useApp();
+  const { loginWithCredentials, isAuthenticated, role: activeRole } = useApp();
   const navigate = useNavigate();
   const [role, setRole] = useState<UserRole>(initialRole ?? 'owner');
-  const [email, setEmail] = useState(USE_LIVE_API ? '' : ROLE_EMAILS[initialRole ?? 'owner']);
-  const [password, setPassword] = useState(USE_LIVE_API ? '' : '••••••••••••');
+  const [email, setEmail] = useState(ROLE_EMAILS[initialRole ?? 'owner']);
+  const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialRole) {
       setRole(initialRole);
-      if (!USE_LIVE_API) {
-        setEmail(ROLE_EMAILS[initialRole]);
-      }
+      setEmail(ROLE_EMAILS[initialRole]);
     }
   }, [initialRole]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg(null);
-
-    if (USE_LIVE_API) {
-      setSubmitting(true);
-      try {
-        const { profile } = await authApi.login(email.trim(), password);
-        login(profile.role, profile);
-        navigate('/dashboard');
-      } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'Unable to sign in. Please verify your credentials.');
-      } finally {
-        setSubmitting(false);
-      }
-      return;
+    setLoginError(null);
+    setSubmitting(true);
+    try {
+      await loginWithCredentials(email, password);
+      navigate('/');
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Invalid email or password.');
+    } finally {
+      setSubmitting(false);
     }
-
-    login(role);
-    navigate('/');
   };
 
   return (
     <AuthLayout
-      title={initialRole ? ROLE_TITLES[initialRole] : 'Sign in to DriveEaze'}
+      title={initialRole ? ROLE_TITLES[initialRole] : 'Sign in to FirstGear'}
       subtitle={
         initialRole
           ? 'Sign in with your account credentials to continue to your workspace.'
@@ -181,24 +170,17 @@ export const LoginPage: React.FC<{ initialRole?: UserRole }> = ({ initialRole })
 
         <InputField label="Email Address" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <InputField label="Password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        {loginError && <p className="rounded-xl bg-[#FAE2E0] p-2.5 text-xs text-[#9C3B36]">{loginError}</p>}
 
         <div className="flex items-center justify-between text-xs">
-          <span className="text-[#77717B]">
-            {USE_LIVE_API ? 'Connected to DriveEaze backend API' : 'Demo frontend sign-in mode'}
-          </span>
+          <span className="text-[#77717B]">Backend JWT authentication</span>
           <Link to="/forgot-password" className="font-semibold text-[#49365F] hover:underline">
             Forgot password?
           </Link>
         </div>
 
-        {errorMsg && (
-          <div className="rounded-xl border border-[#F3B8B4] bg-[#FDECEC] px-3 py-2 text-xs font-medium text-[#A32924]">
-            {errorMsg}
-          </div>
-        )}
-
         <Button type="submit" variant="primary" className="w-full h-11" disabled={submitting}>
-          {submitting ? 'Signing in...' : 'Continue to Dashboard'} <ArrowRight className="h-4 w-4" />
+          {submitting ? 'Signing in...' : <>Continue to Dashboard <ArrowRight className="h-4 w-4" /></>}
         </Button>
 
         <p className="text-center text-[11px] text-[#77717B]">

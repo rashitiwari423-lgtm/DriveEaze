@@ -145,6 +145,81 @@ class AuthIntegrationTest {
         );
     }
 
+    @Test
+    void publicSignupAlwaysCreatesLearnerAndRejectsDuplicateAndInvalid() throws Exception {
+        // 1. Invalid input -> 400
+        mockMvc.perform(post("/api/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "",
+                                "email", "not-an-email",
+                                "phone", "",
+                                "password", "123"
+                        ))))
+                .andExpect(status().isBadRequest());
+
+        // 2. Valid public signup (even if caller attempts to inject role=OWNER) -> LEARNER only
+        String signupEmail = "junit.signup.learner@driveeaze.test";
+        mockMvc.perform(post("/api/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "New Signup Learner",
+                                "email", signupEmail,
+                                "phone", "9876543211",
+                                "password", "LearnerPass123!",
+                                "role", "OWNER"
+                        ))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.role", is("LEARNER")))
+                .andExpect(jsonPath("$.email", is(signupEmail)))
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+
+        // 3. Duplicate email -> 409 Conflict
+        mockMvc.perform(post("/api/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "Duplicate Learner",
+                                "email", signupEmail,
+                                "phone", "9876543212",
+                                "password", "LearnerPass123!"
+                        ))))
+                .andExpect(status().isConflict());
+
+        // 4. Login with new learner account -> JWT, role LEARNER, linked /api/learners/me works
+        String learnerToken = loginAndGetToken(signupEmail, "LearnerPass123!");
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + learnerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role", is("LEARNER")));
+        mockMvc.perform(get("/api/learners/me").header("Authorization", "Bearer " + learnerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email", is(signupEmail)));
+
+        // 5. Elevated role registration remains blocked for public & learners
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "Fake Owner",
+                                "email", "fake.owner@driveeaze.test",
+                                "phone", "9876543213",
+                                "password", "FakePass123!",
+                                "role", "OWNER"
+                        ))))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(post("/api/auth/register")
+                        .header("Authorization", "Bearer " + learnerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "Fake Staff",
+                                "email", "fake.staff@driveeaze.test",
+                                "phone", "9876543214",
+                                "password", "FakePass123!",
+                                "role", "STAFF"
+                        ))))
+                .andExpect(status().isForbidden());
+    }
+
     private org.springframework.test.web.servlet.ResultActions registerAs(
             String token,
             String fullName,

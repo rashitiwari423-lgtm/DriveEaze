@@ -33,7 +33,7 @@ export const phase12Api = {
   voidExpense: async (id: string, reason: string) =>
     apiClient.post(`/expenses/${id}/void`, { reason }),
 
-  // Read-only AI Owner Assistant (Backend enforced RBAC)
-  sendChatQuery: async (query: string) =>
-    apiClient.post('/chat/query', { query }),
+  // Read-only AI Owner Assistant (Backend enforced RBAC — aligned to ChatController)
+  sendChatQuery: async (message: string) =>
+    apiClient.post('/chat', { message }),
 };

@@ -2,24 +2,31 @@
 
 A full-stack driving school management platform designed to manage enquiries, learner enrollments, scheduling, instructor/vehicle operations, progress tracking, licence deadlines, payments, anomaly alerts, and reporting.
 
-- **Current Phase:** Phase 1 — Authentication & Role Management (`OWNER`, `STAFF`, `INSTRUCTOR`, `LEARNER`)
-- **Tech Stack:** React + Vite (Frontend) · Java 21 + Spring Boot + Spring Security + JWT + Flyway (Backend) · MySQL (Database)
-- **Docs:** [docs/architecture/PHASE_1.md](docs/architecture/PHASE_1.md) · [docs/api/AUTHENTICATION.md](docs/api/AUTHENTICATION.md) · [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md)
+- **Current Status:** Full-Stack Integrated (Phases 0–11 connected end-to-end; `OWNER`, `STAFF`, `INSTRUCTOR`, `LEARNER`)
+- **Tech Stack:** React 19 + TypeScript + Vite + Tailwind v4 (Frontend) · Java 21 + Spring Boot 3.4.3 + Spring Security + JWT + Flyway (Backend) · MySQL (Database)
+- **Docs:** [FINAL_INTEGRATION.md](docs/integration/FINAL_INTEGRATION.md) · [FINAL_TEST_REPORT.md](docs/testing/FINAL_TEST_REPORT.md) · [docs/api/AUTHENTICATION.md](docs/api/AUTHENTICATION.md) · [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md)
 
 ## Quick Start
 
 1. **MySQL Setup**: Ensure MySQL is running locally and create the database:
    ```sql
-   CREATE DATABASE IF NOT EXISTS driveeaze;
+   CREATE DATABASE IF NOT EXISTS driveeaze CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
-   Copy `.env.example` to `.env` in the root folder and set `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `JWT_SECRET` (at least 32 characters).
+   Copy `.env.example` to `.env` in the root folder and set:
+   - `DB_URL` (e.g., `jdbc:mysql://localhost:3306/driveeaze`; update port if your MySQL runs on another port such as `3307`)
+   - `DB_USERNAME`
+   - `DB_PASSWORD`
+   - `JWT_SECRET` (at least 32 characters)
+   - `CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000`
+   - Optional: `BOOTSTRAP_OWNER_EMAIL` and `BOOTSTRAP_OWNER_PASSWORD` (creates an initial `OWNER` only if none exists)
 
-2. **Run Backend**:
+2. **Run Backend (JDK 21)**:
    ```bash
    cd backend
+   export JAVA_HOME=$(/usr/libexec/java_home -v 21) # macOS
    mvn spring-boot:run
    ```
-   Flyway automatically creates the `users` table on startup. Verify health at `http://localhost:8080/api/health`.
+   Flyway automatically applies all schema migrations (through `v202612262900`) and Hibernate validates entity mappings. Verify health at `http://localhost:8080/api/health`.
 
 3. **Run Frontend**:
    ```bash
@@ -27,7 +34,35 @@ A full-stack driving school management platform designed to manage enquiries, le
    npm install
    npm run dev
    ```
-   Open `http://localhost:5173/login`.
+   Open `http://localhost:3000/login`.
+
+4. **Run Tests & Builds**:
+   ```bash
+   # Backend (use an isolated database!)
+   cd backend
+   DB_URL='jdbc:mysql://localhost:3307/driveeaze_test' DB_USERNAME='root' DB_PASSWORD='YOUR_PASSWORD' JWT_SECRET='YOUR_32_CHAR_SECRET' mvn -B test
+
+   # Frontend
+   cd frontend
+   npm run typecheck
+   npm run build
+   npx tsx src/utils/domain.test.ts
+   ```
+
+## Frontend Folder Structure (Integrated Live Layer)
+
+- `frontend/src/services/api/` — Single centralized Axios client (`client.ts`), DTO types (`types.ts`), and typed wrappers for all 27 backend controllers (`endpoints.ts`)
+- `frontend/src/context/AuthContext.tsx` — Live JWT auth (`/api/auth/login`, `/api/auth/me`, `/api/auth/logout`) + `/api/health` check
+- `frontend/src/features/live/` — Backend-connected pages for Enquiries, Learners, Courses, Instructors, Vehicles & Breakdown Replacement, Lessons & Progress, Digital Logbook, Licence & RTO, Payments & Course Freeze, Progress Sharing, Public Shared Progress (`/shared/progress/:token`), Suspicious Activity Alerts, Owner Dashboard, Reports, Expenses, and Assistant Chatbot (`/api/chat`)
+
+## User Roles
+
+| Role | Access |
+|---|---|
+| `OWNER` | Full access: Owner Dashboard, Enquiries, Learners, Courses, Instructors, Vehicles, Breakdowns, Lessons, Progress/Logbook, Licences/RTO, Payments, Course Freeze, Expenses, All Reports (including Revenue/Courses/Payments), Suspicious Activity, Progress Share, Chatbot |
+| `STAFF` | Enquiries, Learners, Courses (read), Instructors, Vehicles, Breakdowns, Lessons, Progress/Logbook, Licences/RTO, Payments, Course Freeze, Expenses, Operational Reports, Suspicious Activity, Progress Share, Chatbot |
+| `INSTRUCTOR` | Dashboard (today's lessons), My Lessons, Learners, Progress & Skills, Digital Logbook, Report Vehicle Breakdown, Licence view, Chatbot |
+| `LEARNER` | My Dashboard, My Lessons, My Progress, Digital Logbook, My Licence & RTO, Payments & Receipts, Request Course Freeze, Share Progress |
 
 ---
 

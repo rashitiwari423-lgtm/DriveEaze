@@ -78,6 +78,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/shared/progress/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/signup").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("OWNER")
                         .requestMatchers("/api/staff/**").hasAnyRole("OWNER", "STAFF")
                         .requestMatchers("/api/instructor/**").hasAnyRole("OWNER", "INSTRUCTOR")
