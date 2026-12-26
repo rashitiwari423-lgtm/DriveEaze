@@ -279,6 +279,9 @@ public class LessonService {
     }
 
     private void validateEnrollmentForScheduling(Enrollment enrollment, Learner learner) {
+        if (enrollment.getStatus() == EnrollmentStatus.FROZEN) {
+            throw new BusinessRuleException("Course is currently frozen.");
+        }
         if (enrollment.getStatus() != EnrollmentStatus.ACTIVE) {
             throw new BusinessRuleException("Lessons can only be scheduled for an ACTIVE enrollment.");
         }

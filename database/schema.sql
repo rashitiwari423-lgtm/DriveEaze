@@ -270,3 +270,160 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     INDEX idx_audit_logs_lesson (lesson_id),
     INDEX idx_audit_logs_created_at (created_at)
 );
+
+CREATE TABLE IF NOT EXISTS lesson_progress (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    lesson_id BIGINT NOT NULL,
+    learner_id BIGINT NOT NULL,
+    instructor_id BIGINT NOT NULL,
+    performance_rating INT NOT NULL,
+    attendance_status VARCHAR(20) NOT NULL,
+    instructor_comment VARCHAR(1000) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT uk_lesson_progress_lesson UNIQUE (lesson_id),
+    CONSTRAINT fk_lp_lesson FOREIGN KEY (lesson_id) REFERENCES lessons (id),
+    CONSTRAINT fk_lp_learner FOREIGN KEY (learner_id) REFERENCES learners (id),
+    CONSTRAINT fk_lp_instructor FOREIGN KEY (instructor_id) REFERENCES instructors (id),
+    CONSTRAINT chk_lp_rating CHECK (performance_rating BETWEEN 1 AND 5),
+    CONSTRAINT chk_lp_attendance CHECK (attendance_status IN ('PRESENT', 'ABSENT', 'LATE')),
+    INDEX idx_lp_learner_created (learner_id, created_at)
+);
+
+CREATE TABLE IF NOT EXISTS lesson_progress_topics (
+    lesson_progress_id BIGINT NOT NULL,
+    topic VARCHAR(120) NOT NULL,
+    CONSTRAINT fk_lpt_progress FOREIGN KEY (lesson_progress_id) REFERENCES lesson_progress (id) ON DELETE CASCADE,
+    INDEX idx_lpt_progress (lesson_progress_id)
+);
+
+CREATE TABLE IF NOT EXISTS lesson_progress_improvements (
+    lesson_progress_id BIGINT NOT NULL,
+    area VARCHAR(120) NOT NULL,
+    CONSTRAINT fk_lpi_progress FOREIGN KEY (lesson_progress_id) REFERENCES lesson_progress (id) ON DELETE CASCADE,
+    INDEX idx_lpi_progress (lesson_progress_id)
+);
+
+CREATE TABLE IF NOT EXISTS skills (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    vehicle_type VARCHAR(30) NOT NULL,
+    description VARCHAR(255) NULL,
+    active BIT(1) NOT NULL DEFAULT b'1',
+    CONSTRAINT uk_skills_name_vehicle UNIQUE (name, vehicle_type),
+    CONSTRAINT chk_skills_vehicle_type CHECK (vehicle_type IN ('CAR', 'TWO_WHEELER'))
+);
+
+CREATE TABLE IF NOT EXISTS learner_skill_progress (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    learner_id BIGINT NOT NULL,
+    skill_id BIGINT NOT NULL,
+    status VARCHAR(20) NOT NULL,
+    score INT NOT NULL,
+    instructor_comment VARCHAR(500) NULL,
+    last_updated_at DATETIME(6) NOT NULL,
+    CONSTRAINT uk_learner_skill UNIQUE (learner_id, skill_id),
+    CONSTRAINT fk_lsp_learner FOREIGN KEY (learner_id) REFERENCES learners (id),
+    CONSTRAINT fk_lsp_skill FOREIGN KEY (skill_id) REFERENCES skills (id),
+    CONSTRAINT chk_lsp_status CHECK (status IN ('NOT_STARTED', 'LEARNING', 'IMPROVING', 'CONFIDENT')),
+    CONSTRAINT chk_lsp_score CHECK (score BETWEEN 0 AND 100),
+    INDEX idx_lsp_learner (learner_id)
+);
+
+CREATE TABLE IF NOT EXISTS practice_tests (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    learner_id BIGINT NOT NULL,
+    test_type VARCHAR(30) NOT NULL,
+    total_questions INT NOT NULL,
+    correct_answers INT NOT NULL,
+    score DECIMAL(5, 2) NOT NULL,
+    passed BIT(1) NOT NULL,
+    attempted_at DATETIME(6) NOT NULL,
+    CONSTRAINT fk_pt_learner FOREIGN KEY (learner_id) REFERENCES learners (id),
+    CONSTRAINT chk_pt_type CHECK (test_type IN ('ROAD_SIGNS', 'TRAFFIC_RULES', 'GENERAL_THEORY')),
+    INDEX idx_pt_learner_attempted (learner_id, attempted_at)
+);
+
+CREATE TABLE IF NOT EXISTS learner_licences (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    learner_id BIGINT NOT NULL,
+    licence_number VARCHAR(60) NOT NULL,
+    issue_date DATE NOT NULL,
+    expiry_date DATE NOT NULL,
+    eligibility_date DATE NOT NULL,
+    licence_type VARCHAR(30) NOT NULL,
+    status VARCHAR(20) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT uk_learner_licences_number UNIQUE (licence_number),
+    CONSTRAINT fk_ll_learner FOREIGN KEY (learner_id) REFERENCES learners (id),
+    CONSTRAINT chk_ll_type CHECK (licence_type IN ('LEARNER_CAR', 'LEARNER_TWO_WHEELER', 'BOTH')),
+    CONSTRAINT chk_ll_status CHECK (status IN ('ACTIVE', 'EXPIRING', 'EXPIRED', 'CANCELLED')),
+    INDEX idx_ll_learner (learner_id),
+    INDEX idx_ll_expiry (expiry_date),
+    INDEX idx_ll_status (status)
+);
+
+CREATE TABLE IF NOT EXISTS rto_tests (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    learner_id BIGINT NOT NULL,
+    licence_id BIGINT NOT NULL,
+    test_date DATE NOT NULL,
+    test_time TIME NULL,
+    test_type VARCHAR(30) NOT NULL,
+    test_center VARCHAR(150) NOT NULL,
+    booking_reference VARCHAR(80) NULL,
+    status VARCHAR(20) NOT NULL,
+    result VARCHAR(20) NOT NULL,
+    attempt_number INT NOT NULL,
+    recommended_additional_lessons INT NULL,
+    notes VARCHAR(500) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_rto_learner FOREIGN KEY (learner_id) REFERENCES learners (id),
+    CONSTRAINT fk_rto_licence FOREIGN KEY (licence_id) REFERENCES learner_licences (id),
+    CONSTRAINT chk_rto_type CHECK (test_type IN ('CAR_DRIVING_TEST', 'TWO_WHEELER_TEST', 'COMBINED')),
+    CONSTRAINT chk_rto_status CHECK (status IN ('PLANNED', 'BOOKED', 'COMPLETED', 'CANCELLED')),
+    CONSTRAINT chk_rto_result CHECK (result IN ('PENDING', 'PASSED', 'FAILED')),
+    INDEX idx_rto_learner_attempt (learner_id, attempt_number),
+    INDEX idx_rto_test_date (test_date),
+    INDEX idx_rto_status (status)
+);
+
+CREATE TABLE IF NOT EXISTS payments (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    learner_id BIGINT NOT NULL,
+    enrollment_id BIGINT NOT NULL,
+    amount DECIMAL(10, 2) NOT NULL,
+    payment_method VARCHAR(20) NOT NULL,
+    payment_type VARCHAR(30) NOT NULL,
+    transaction_reference VARCHAR(120) NULL,
+    payment_date DATE NOT NULL,
+    notes VARCHAR(500) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_payments_tx_ref UNIQUE (transaction_reference),
+    CONSTRAINT fk_payments_learner FOREIGN KEY (learner_id) REFERENCES learners (id),
+    CONSTRAINT fk_payments_enrollment FOREIGN KEY (enrollment_id) REFERENCES enrollments (id),
+    CONSTRAINT chk_payments_amount CHECK (amount > 0),
+    CONSTRAINT chk_payments_method CHECK (payment_method IN ('CASH', 'CARD', 'UPI')),
+    CONSTRAINT chk_payments_type CHECK (payment_type IN ('COURSE_FEE', 'EXTRA_LESSON', 'LICENCE_SERVICE', 'REFRESHER', 'OTHER')),
+    INDEX idx_payments_learner (learner_id),
+    INDEX idx_payments_enrollment (enrollment_id),
+    INDEX idx_payments_date (payment_date)
+);
+
+CREATE TABLE IF NOT EXISTS course_freezes (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    enrollment_id BIGINT NOT NULL,
+    reason VARCHAR(255) NOT NULL,
+    start_date DATE NOT NULL,
+    end_date DATE NULL,
+    status VARCHAR(20) NOT NULL,
+    requested_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    approved_at TIMESTAMP NULL,
+    resumed_at TIMESTAMP NULL,
+    CONSTRAINT fk_cf_enrollment FOREIGN KEY (enrollment_id) REFERENCES enrollments (id),
+    CONSTRAINT chk_cf_status CHECK (status IN ('REQUESTED', 'APPROVED', 'REJECTED', 'COMPLETED')),
+    INDEX idx_cf_enrollment_status (enrollment_id, status)
+);
+
