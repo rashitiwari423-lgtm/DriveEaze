@@ -55,8 +55,10 @@ export interface Learner {
   id: string;
   enrollmentCode: string;
   name: string;
+  dateOfBirth: string;
   phone: string;
   email: string;
+  address: string;
   pickupAddress: string;
   emergencyContact: string;
   courseId: string;
@@ -77,6 +79,7 @@ export interface Learner {
   preferredVehicleType: VehicleCategory;
   femaleInstructorPreferred?: boolean;
   licenceStatus: LicenceStage;
+  convertedFromEnquiryId?: string;
   skills: SkillProgress[];
   documents: LearnerDocument[];
   practiceTests: PracticeTestAttempt[];
@@ -102,9 +105,11 @@ export interface Enquiry {
   name: string;
   phone: string;
   email: string;
+  address: string;
   source: 'Walk-in' | 'Phone Call' | 'Website' | 'WhatsApp' | 'Referral';
   desiredCourseId: string;
   desiredCourseName: string;
+  preferredVehicle: VehicleCategory;
   preferredTimeSlot: string;
   pickupArea: string;
   hasLearnersLicence: boolean;
@@ -115,6 +120,11 @@ export interface Enquiry {
   createdAt: string;
   trialBookingDate?: string;
   trialSlot?: string;
+  trialInstructorId?: string;
+  trialInstructorName?: string;
+  trialVehicleId?: string;
+  trialVehicleName?: string;
+  convertedLearnerId?: string;
   notes: string;
   followUps: EnquiryFollowUp[];
 }

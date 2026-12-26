@@ -36,6 +36,8 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
 
     boolean existsByLearnerIdAndInstructorUserId(Long learnerId, Long instructorUserId);
 
+    long countByEnrollmentIdAndStatusIn(Long enrollmentId, Collection<LessonStatus> activeStatuses);
+
     @Query("""
             SELECT l FROM Lesson l
             WHERE l.instructor.id = :instructorId

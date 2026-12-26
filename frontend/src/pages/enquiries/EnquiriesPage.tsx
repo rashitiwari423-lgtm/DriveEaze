@@ -1,37 +1,22 @@
 import { useMemo, useState } from 'react';
 import { type ColumnDef } from '@tanstack/react-table';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { CalendarCheck, PhoneCall, Plus, UserCheck } from 'lucide-react';
+import { Eye, Pencil, Plus, RefreshCw, RotateCcw } from 'lucide-react';
 import {
   Button,
   DataTable,
-  Input,
-  Modal,
+  ErrorState,
+  LoadingSkeleton,
   PageHeader,
   SearchBar,
   Select,
   StatusBadge,
-  Textarea,
   useToast,
 } from '@/components';
 import { useAppData } from '@/context/AppDataContext';
 import type { Enquiry, EnquiryStatus } from '@/types/domain';
 import { formatDate } from '@/utils/formatters';
-
-const enquirySchema = z.object({
-  name: z.string().min(2, 'Prospect name is required'),
-  phone: z.string().min(10, 'Valid phone is required'),
-  email: z.string().email('Valid email is required'),
-  source: z.enum(['Walk-in', 'Phone Call', 'Website', 'WhatsApp', 'Referral']),
-  desiredCourseId: z.string().min(1),
-  preferredTimeSlot: z.string().min(3),
-  pickupArea: z.string().min(2, 'Area is required'),
-  notes: z.string().optional(),
-});
-
-type EnquiryFormValues = z.infer<typeof enquirySchema>;
+import { EnquiryFormModal, type EnquiryFormValues } from './EnquiryFormModal';
+import { EnquiryDetailModal } from './EnquiryDetailModal';
 
 const PIPELINE_STATUSES: EnquiryStatus[] = [
   'New',
@@ -43,54 +28,87 @@ const PIPELINE_STATUSES: EnquiryStatus[] = [
 ];
 
 export function EnquiriesPage() {
-  const { enquiries, courses, instructors, addEnquiry, updateEnquiryStatus, convertEnquiryToLearner } =
-    useAppData();
+  const {
+    enquiries,
+    learners,
+    courses,
+    instructors,
+    vehicles,
+    addEnquiry,
+    updateEnquiry,
+    updateEnquiryStatus,
+    bookEnquiryTrial,
+    convertEnquiryToLearner,
+  } = useAppData();
   const { pushToast } = useToast();
 
   const [query, setQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [addOpen, setAddOpen] = useState(false);
-  const [selected, setSelected] = useState<Enquiry | null>(null);
-  const [followUpNote, setFollowUpNote] = useState('');
-  const [nextStatus, setNextStatus] = useState<EnquiryStatus>('Contacted');
-  const [convertInstructorId, setConvertInstructorId] = useState(instructors[0]?.id ?? '');
-  const [convertDeposit, setConvertDeposit] = useState('3500');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [sourceFilter, setSourceFilter] = useState('ALL');
+  const [courseFilter, setCourseFilter] = useState('ALL');
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<EnquiryFormValues>({
-    resolver: zodResolver(enquirySchema),
-    defaultValues: {
-      source: 'Phone Call',
-      desiredCourseId: courses[0]?.id ?? '',
-      preferredTimeSlot: '08:00 – 10:00',
-    },
-  });
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingEnquiry, setEditingEnquiry] = useState<Enquiry | null>(null);
+  const [detailEnquiryId, setDetailEnquiryId] = useState<string | null>(null);
 
-  const onCreate = (values: EnquiryFormValues) => {
+  const selectedEnquiry = useMemo(
+    () => enquiries.find((e) => e.id === detailEnquiryId) ?? null,
+    [detailEnquiryId, enquiries]
+  );
+
+  const handleSaveForm = (values: EnquiryFormValues) => {
     const course = courses.find((c) => c.id === values.desiredCourseId) ?? courses[0];
-    addEnquiry({
-      name: values.name,
-      phone: values.phone,
-      email: values.email,
-      source: values.source,
-      desiredCourseId: course.id,
-      desiredCourseName: course.name,
-      preferredTimeSlot: values.preferredTimeSlot,
-      pickupArea: values.pickupArea,
-      hasLearnersLicence: false,
-      femaleInstructorPreferred: false,
-      status: 'New',
-      assignedStaff: 'Sneha Kulkarni',
-      nextFollowUp: '2026-12-27',
-      notes: values.notes ?? '',
-    });
-    pushToast({ tone: 'success', title: 'Enquiry logged', description: `${values.name} added to pipeline.` });
-    reset();
-    setAddOpen(false);
+    if (editingEnquiry) {
+      updateEnquiry(editingEnquiry.id, {
+        name: values.name,
+        phone: values.phone,
+        email: values.email,
+        address: values.address,
+        pickupArea: values.pickupArea,
+        desiredCourseId: course.id,
+        desiredCourseName: course.name,
+        preferredVehicle: values.preferredVehicle,
+        preferredTimeSlot: values.preferredTimeSlot,
+        source: values.source,
+        nextFollowUp: values.nextFollowUp,
+        hasLearnersLicence: Boolean(values.hasLearnersLicence),
+        femaleInstructorPreferred: Boolean(values.femaleInstructorPreferred),
+        notes: values.notes ?? '',
+      });
+      pushToast({
+        tone: 'success',
+        title: 'Enquiry updated',
+        description: `${values.name}'s enquiry details saved.`,
+      });
+    } else {
+      addEnquiry({
+        name: values.name,
+        phone: values.phone,
+        email: values.email,
+        address: values.address,
+        pickupArea: values.pickupArea,
+        desiredCourseId: course.id,
+        desiredCourseName: course.name,
+        preferredVehicle: values.preferredVehicle,
+        preferredTimeSlot: values.preferredTimeSlot,
+        source: values.source,
+        hasLearnersLicence: Boolean(values.hasLearnersLicence),
+        femaleInstructorPreferred: Boolean(values.femaleInstructorPreferred),
+        status: 'New',
+        assignedStaff: 'Sneha Kulkarni',
+        nextFollowUp: values.nextFollowUp,
+        notes: values.notes ?? '',
+      });
+      pushToast({
+        tone: 'success',
+        title: 'Enquiry added',
+        description: `${values.name} added to pipeline.`,
+      });
+    }
+    setFormOpen(false);
+    setEditingEnquiry(null);
   };
 
   const filtered = useMemo(() => {
@@ -100,33 +118,26 @@ export function EnquiriesPage() {
         !q ||
         e.name.toLowerCase().includes(q) ||
         e.phone.toLowerCase().includes(q) ||
+        e.email.toLowerCase().includes(q) ||
+        e.address.toLowerCase().includes(q) ||
         e.pickupArea.toLowerCase().includes(q);
       const matchesStatus = statusFilter === 'ALL' || e.status === statusFilter;
-      return matchesQ && matchesStatus;
+      const matchesSource = sourceFilter === 'ALL' || e.source === sourceFilter;
+      const matchesCourse = courseFilter === 'ALL' || e.desiredCourseId === courseFilter;
+      return matchesQ && matchesStatus && matchesSource && matchesCourse;
     });
-  }, [enquiries, query, statusFilter]);
+  }, [courseFilter, enquiries, query, sourceFilter, statusFilter]);
 
-  const handleSaveFollowUp = () => {
-    if (!selected) return;
-    updateEnquiryStatus(selected.id, nextStatus, followUpNote.trim() || undefined);
-    pushToast({ tone: 'success', title: 'Follow-up saved', description: `Status set to ${nextStatus}.` });
-    setFollowUpNote('');
-    setSelected(null);
-  };
+  const hasFilters =
+    Boolean(query) || statusFilter !== 'ALL' || sourceFilter !== 'ALL' || courseFilter !== 'ALL';
 
-  const handleConvert = () => {
-    if (!selected) return;
-    const res = convertEnquiryToLearner(selected.id, convertInstructorId, Number(convertDeposit) || 0);
-    if (!res.ok) {
-      pushToast({ tone: 'error', title: 'Conversion blocked', description: res.error });
-      return;
-    }
-    pushToast({
-      tone: 'success',
-      title: 'Converted to Learner',
-      description: `${res.data?.name} enrolled (${res.data?.enrollmentCode}).`,
-    });
-    setSelected(null);
+  const handleRefresh = () => {
+    setLoadError(null);
+    setIsLoading(true);
+    window.setTimeout(() => {
+      setIsLoading(false);
+      pushToast({ tone: 'info', title: 'Enquiries refreshed' });
+    }, 350);
   };
 
   const columns: ColumnDef<Enquiry, unknown>[] = [
@@ -142,11 +153,23 @@ export function EnquiriesPage() {
     },
     {
       accessorKey: 'desiredCourseName',
-      header: 'Course & Area',
+      header: 'Course & Vehicle',
       cell: ({ row }) => (
         <div>
-          <p className="text-sm font-medium">{row.original.desiredCourseName}</p>
-          <p className="text-xs text-ink-secondary">{row.original.pickupArea} • {row.original.preferredTimeSlot}</p>
+          <p className="text-sm font-medium text-ink-primary">{row.original.desiredCourseName}</p>
+          <p className="text-xs text-ink-secondary">
+            {row.original.preferredVehicle} • {row.original.preferredTimeSlot}
+          </p>
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'pickupArea',
+      header: 'Locality',
+      cell: ({ row }) => (
+        <div>
+          <p className="text-xs font-medium text-ink-primary">{row.original.pickupArea}</p>
+          <p className="text-[11px] text-ink-secondary truncate max-w-[180px]">{row.original.address}</p>
         </div>
       ),
     },
@@ -157,14 +180,16 @@ export function EnquiriesPage() {
     },
     {
       accessorKey: 'nextFollowUp',
-      header: 'Next Follow-up',
+      header: 'Follow-up Date',
       cell: ({ row }) => (
-        <span className="text-xs text-ink-secondary tabular-nums">{formatDate(row.original.nextFollowUp)}</span>
+        <span className="text-xs text-ink-secondary tabular-nums">
+          {formatDate(row.original.nextFollowUp)}
+        </span>
       ),
     },
     {
       accessorKey: 'status',
-      header: 'Pipeline Stage',
+      header: 'Status',
       cell: ({ row }) => <StatusBadge label={row.original.status} />,
     },
     {
@@ -172,17 +197,27 @@ export function EnquiriesPage() {
       header: 'Actions',
       enableSorting: false,
       cell: ({ row }) => (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={(e) => {
-            e.stopPropagation();
-            setSelected(row.original);
-            setNextStatus(row.original.status);
-          }}
-        >
-          Manage
-        </Button>
+        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <Button
+            size="sm"
+            variant="outline"
+            leftIcon={<Eye className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => setDetailEnquiryId(row.original.id)}
+          >
+            Details
+          </Button>
+          <button
+            type="button"
+            aria-label={`Edit ${row.original.name}`}
+            onClick={() => {
+              setEditingEnquiry(row.original);
+              setFormOpen(true);
+            }}
+            className="flex h-8 w-8 items-center justify-center rounded-control border border-line-strong text-ink-secondary hover:bg-brand-cream hover:text-ink-primary"
+          >
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
       ),
     },
   ];
@@ -191,15 +226,30 @@ export function EnquiriesPage() {
     <div className="space-y-5">
       <PageHeader
         title="Enquiry Management"
-        subtitle="Track leads from initial call or trial lesson through seamless enrollment."
+        subtitle="Capture leads, schedule follow-ups & trial lessons, and convert prospects without duplicate data entry."
         actions={
-          <Button leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={() => setAddOpen(true)}>
-            Add Enquiry
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              leftIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+              onClick={handleRefresh}
+            >
+              Refresh
+            </Button>
+            <Button
+              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => {
+                setEditingEnquiry(null);
+                setFormOpen(true);
+              }}
+            >
+              Add Enquiry
+            </Button>
+          </>
         }
       />
 
-      {/* Pipeline Counters */}
+      {/* Interactive Pipeline Counters */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {PIPELINE_STATUSES.map((st) => {
           const count = enquiries.filter((e) => e.status === st).length;
@@ -221,187 +271,109 @@ export function EnquiriesPage() {
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Search & Multi-filter Bar */}
+      <div className="flex flex-wrap items-end gap-3">
         <SearchBar
           value={query}
           onChange={setQuery}
-          placeholder="Search prospects, phones, or Pune localities..."
-          className="w-full sm:w-80"
+          placeholder="Search name, phone, email, address..."
+          className="w-full sm:w-72"
         />
         <Select
-          label="Pipeline filter"
+          label="Status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          containerClassName="w-48"
+          containerClassName="w-40"
           options={[
-            { label: 'All Stages', value: 'ALL' },
+            { label: 'All Statuses', value: 'ALL' },
             ...PIPELINE_STATUSES.map((s) => ({ label: s, value: s })),
           ]}
         />
+        <Select
+          label="Source"
+          value={sourceFilter}
+          onChange={(e) => setSourceFilter(e.target.value)}
+          containerClassName="w-40"
+          options={[
+            { label: 'All Sources', value: 'ALL' },
+            { label: 'Phone Call', value: 'Phone Call' },
+            { label: 'Walk-in', value: 'Walk-in' },
+            { label: 'Website', value: 'Website' },
+            { label: 'WhatsApp', value: 'WhatsApp' },
+            { label: 'Referral', value: 'Referral' },
+          ]}
+        />
+        <Select
+          label="Course"
+          value={courseFilter}
+          onChange={(e) => setCourseFilter(e.target.value)}
+          containerClassName="w-44"
+          options={[
+            { label: 'All Courses', value: 'ALL' },
+            ...courses.map((c) => ({ label: c.name, value: c.id })),
+          ]}
+        />
+        {hasFilters && (
+          <Button
+            variant="ghost"
+            size="sm"
+            leftIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => {
+              setQuery('');
+              setStatusFilter('ALL');
+              setSourceFilter('ALL');
+              setCourseFilter('ALL');
+            }}
+          >
+            Reset
+          </Button>
+        )}
       </div>
 
-      <DataTable
-        data={filtered}
-        columns={columns}
-        caption="Enquiries pipeline"
-        onRowClick={(row) => {
-          setSelected(row);
-          setNextStatus(row.status);
+      {isLoading ? (
+        <LoadingSkeleton rows={5} />
+      ) : loadError ? (
+        <ErrorState message={loadError} onRetry={handleRefresh} />
+      ) : (
+        <DataTable
+          data={filtered}
+          columns={columns}
+          caption="Enquiries pipeline"
+          pageSize={6}
+          emptyTitle="No matching enquiries"
+          emptyDescription="Try clearing active filters or add a new enquiry."
+          onRowClick={(row) => setDetailEnquiryId(row.id)}
+        />
+      )}
+
+      <EnquiryFormModal
+        open={formOpen}
+        onClose={() => {
+          setFormOpen(false);
+          setEditingEnquiry(null);
         }}
+        editingEnquiry={editingEnquiry}
+        courses={courses}
+        existingEnquiries={enquiries}
+        existingLearners={learners}
+        onSave={handleSaveForm}
       />
 
-      {/* Add Enquiry Modal */}
-      <Modal
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        title="Add New Enquiry"
-        size="lg"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setAddOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="enquiry-form">
-              Save Enquiry
-            </Button>
-          </>
-        }
-      >
-        <form id="enquiry-form" onSubmit={handleSubmit(onCreate)} className="grid grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
-          <Input label="Prospect name" required error={errors.name?.message} {...register('name')} />
-          <Input label="Phone number" required error={errors.phone?.message} {...register('phone')} />
-          <Input label="Email" type="email" required error={errors.email?.message} {...register('email')} />
-          <Select
-            label="Lead source"
-            options={[
-              { label: 'Phone Call', value: 'Phone Call' },
-              { label: 'Walk-in', value: 'Walk-in' },
-              { label: 'Website', value: 'Website' },
-              { label: 'WhatsApp', value: 'WhatsApp' },
-              { label: 'Referral', value: 'Referral' },
-            ]}
-            {...register('source')}
-          />
-          <Select
-            label="Desired course"
-            options={courses.map((c) => ({ label: c.name, value: c.id }))}
-            {...register('desiredCourseId')}
-          />
-          <Input label="Preferred slot" required error={errors.preferredTimeSlot?.message} {...register('preferredTimeSlot')} />
-          <Input label="Pickup area" required containerClassName="sm:col-span-2" error={errors.pickupArea?.message} {...register('pickupArea')} />
-          <Textarea label="Notes" containerClassName="sm:col-span-2" {...register('notes')} />
-        </form>
-      </Modal>
-
-      {/* Manage & Convert Enquiry Modal */}
-      <Modal
-        open={Boolean(selected)}
-        onClose={() => setSelected(null)}
-        title={selected ? `Enquiry: ${selected.name}` : ''}
-        subtitle={selected ? `${selected.desiredCourseName} • ${selected.pickupArea} • ${selected.phone}` : undefined}
-        size="lg"
-      >
-        {selected && (
-          <div className="space-y-5">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
-              <div className="rounded-panel border border-line bg-brand-cream-soft p-3">
-                <span className="text-ink-secondary">Current Stage</span>
-                <div className="mt-1">
-                  <StatusBadge label={selected.status} />
-                </div>
-              </div>
-              <div className="rounded-panel border border-line bg-brand-cream-soft p-3">
-                <span className="text-ink-secondary">Preferred Slot & Trial</span>
-                <p className="mt-1 font-semibold text-ink-primary">
-                  {selected.trialBookingDate
-                    ? `Trial: ${formatDate(selected.trialBookingDate)} (${selected.trialSlot})`
-                    : selected.preferredTimeSlot}
-                </p>
-              </div>
-            </div>
-
-            <div className="rounded-panel border border-line p-4 space-y-3">
-              <h3 className="font-display text-sm font-bold flex items-center gap-2">
-                <PhoneCall className="h-4 w-4 text-brand-purple" aria-hidden="true" />
-                Update Follow-Up / Book Trial
-              </h3>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Select
-                  label="Pipeline stage"
-                  value={nextStatus}
-                  onChange={(e) => setNextStatus(e.target.value as EnquiryStatus)}
-                  options={PIPELINE_STATUSES.map((s) => ({ label: s, value: s }))}
-                />
-                <div className="flex items-end">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    leftIcon={<CalendarCheck className="h-4 w-4" aria-hidden="true" />}
-                    onClick={() => setNextStatus('Trial Scheduled')}
-                  >
-                    Mark Trial Scheduled
-                  </Button>
-                </div>
-              </div>
-              <Textarea
-                label="Follow-up note"
-                value={followUpNote}
-                onChange={(e) => setFollowUpNote(e.target.value)}
-                placeholder="Record call summary or trial feedback..."
-              />
-              <Button variant="secondary" size="sm" onClick={handleSaveFollowUp}>
-                Save Follow-up
-              </Button>
-            </div>
-
-            {selected.status !== 'Enrolled' && (
-              <div className="rounded-panel border border-brand-gold/50 bg-brand-gold-soft/40 p-4 space-y-3">
-                <h3 className="font-display text-sm font-bold flex items-center gap-2 text-ink-primary">
-                  <UserCheck className="h-4 w-4 text-brand-purple" aria-hidden="true" />
-                  Convert Enquiry into Enrolled Learner
-                </h3>
-                <p className="text-xs text-ink-secondary">
-                  Reuses contact details without duplicate entry and creates an enrollment credit ledger.
-                </p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Select
-                    label="Assign instructor"
-                    value={convertInstructorId}
-                    onChange={(e) => setConvertInstructorId(e.target.value)}
-                    options={instructors.map((i) => ({ label: i.name, value: i.id }))}
-                  />
-                  <Input
-                    label="Initial deposit (₹)"
-                    type="number"
-                    value={convertDeposit}
-                    onChange={(e) => setConvertDeposit(e.target.value)}
-                  />
-                </div>
-                <Button variant="primary" onClick={handleConvert}>
-                  Convert to Learner
-                </Button>
-              </div>
-            )}
-
-            {selected.followUps.length > 0 && (
-              <div>
-                <h4 className="text-xs font-semibold text-ink-secondary uppercase tracking-wide mb-2">
-                  Follow-up History
-                </h4>
-                <ul className="space-y-2 text-xs">
-                  {selected.followUps.map((fu) => (
-                    <li key={fu.id} className="rounded-control border border-line bg-brand-cream-soft/60 p-2.5">
-                      <span className="font-semibold text-ink-primary">{fu.by}</span>{' '}
-                      <span className="text-ink-muted">• {formatDate(fu.date)}</span>
-                      <p className="mt-0.5 text-ink-secondary">{fu.note}</p>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        )}
-      </Modal>
+      <EnquiryDetailModal
+        enquiry={selectedEnquiry}
+        onClose={() => setDetailEnquiryId(null)}
+        onEdit={(enq) => {
+          setEditingEnquiry(enq);
+          setFormOpen(true);
+        }}
+        courses={courses}
+        instructors={instructors}
+        vehicles={vehicles}
+        existingLearners={learners}
+        onSaveFollowUp={updateEnquiryStatus}
+        onBookTrial={bookEnquiryTrial}
+        onConvert={convertEnquiryToLearner}
+      />
     </div>
   );
 }

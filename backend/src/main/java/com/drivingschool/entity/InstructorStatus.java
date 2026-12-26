@@ -5,5 +5,7 @@ package com.drivingschool.entity;
  */
 public enum InstructorStatus {
     ACTIVE,
-    INACTIVE
+    INACTIVE,
+    ON_LEAVE,
+    SUSPENDED
 }

@@ -12,11 +12,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.drivingschool.dto.OwnerDashboardResponse;
 import com.drivingschool.entity.Course;
 import com.drivingschool.entity.Role;
 import com.drivingschool.entity.User;
 import com.drivingschool.repository.CourseRepository;
 import com.drivingschool.repository.UserRepository;
+import com.drivingschool.service.DashboardService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.DayOfWeek;
@@ -46,10 +48,12 @@ class FullSystemE2EIntegrationTest {
     @Autowired private ObjectMapper objectMapper;
     @Autowired private UserRepository userRepository;
     @Autowired private CourseRepository courseRepository;
+    @Autowired private DashboardService dashboardService;
     @Autowired private PasswordEncoder passwordEncoder;
 
     @Test
     void completeDrivingSchoolWorkflowEndToEnd() throws Exception {
+        OwnerDashboardResponse baseline = dashboardService.getOwnerDashboard();
         // 1. Auth setup & /api/auth/me check across all 4 roles
         createUser("E2E Owner", "e2e.owner@driveeaze.test", Role.OWNER, "9200000001");
         createUser("E2E Staff", "e2e.staff@driveeaze.test", Role.STAFF, "9200000002");
@@ -306,11 +310,11 @@ class FullSystemE2EIntegrationTest {
         mockMvc.perform(get("/api/dashboard/owner")
                         .header("Authorization", "Bearer " + ownerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalLearners", is(1)))
-                .andExpect(jsonPath("$.completedLessons", is(1)))
-                .andExpect(jsonPath("$.monthlyRevenue", closeTo(6000.0, 0.01)))
-                .andExpect(jsonPath("$.monthlyExpenses", closeTo(1500.0, 0.01)))
-                .andExpect(jsonPath("$.pendingPayments", closeTo(1500.0, 0.01)))
+                .andExpect(jsonPath("$.totalLearners", is((int) (baseline.totalLearners() + 1))))
+                .andExpect(jsonPath("$.completedLessons", is((int) (baseline.completedLessons() + 1))))
+                .andExpect(jsonPath("$.monthlyRevenue", closeTo(baseline.monthlyRevenue().doubleValue() + 6000.0, 0.01)))
+                .andExpect(jsonPath("$.monthlyExpenses", closeTo(baseline.monthlyExpenses().doubleValue() + 1500.0, 0.01)))
+                .andExpect(jsonPath("$.pendingPayments", closeTo(baseline.pendingPayments().doubleValue() + 1500.0, 0.01)))
                 .andExpect(jsonPath("$.vehicleAlerts", greaterThanOrEqualTo(1)));
 
         mockMvc.perform(get("/api/reports/rto/pass-rate")

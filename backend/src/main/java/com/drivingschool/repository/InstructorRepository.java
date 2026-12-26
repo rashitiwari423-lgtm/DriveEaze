@@ -4,11 +4,13 @@ import com.drivingschool.entity.Instructor;
 import com.drivingschool.entity.InstructorSkill;
 import com.drivingschool.entity.InstructorStatus;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 /**
@@ -25,6 +27,7 @@ public interface InstructorRepository extends JpaRepository<Instructor, Long> {
     boolean existsByUserId(Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
     @Query("SELECT i FROM Instructor i WHERE i.id = :id")
     Optional<Instructor> findByIdForUpdate(@Param("id") Long id);
 

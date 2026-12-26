@@ -1,15 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { type ColumnDef } from '@tanstack/react-table';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { Eye, Pencil, Plus } from 'lucide-react';
+import { Eye, Info, Pencil, Plus, RefreshCw, RotateCcw } from 'lucide-react';
 import {
   Button,
   DataTable,
-  Input,
-  Modal,
+  ErrorState,
+  LoadingSkeleton,
   PageHeader,
   SearchBar,
   Select,
@@ -17,21 +14,10 @@ import {
   useToast,
 } from '@/components';
 import { useAppData } from '@/context/AppDataContext';
-import type { Learner, LearnerStatus } from '@/types/domain';
+import type { Learner, LearnerDocument, LearnerStatus, PaymentStatus } from '@/types/domain';
 import { formatCurrency, formatDate } from '@/utils/formatters';
-
-const learnerSchema = z.object({
-  name: z.string().min(2, 'Full name is required'),
-  phone: z.string().min(10, 'Valid phone number is required'),
-  email: z.string().email('Valid email is required'),
-  pickupAddress: z.string().min(4, 'Pickup address is required'),
-  emergencyContact: z.string().min(6, 'Emergency contact is required'),
-  courseId: z.string().min(1, 'Select a course'),
-  assignedInstructorId: z.string().min(1, 'Assign an instructor'),
-  amountPaid: z.coerce.number().min(0, 'Amount cannot be negative'),
-});
-
-type LearnerFormValues = z.infer<typeof learnerSchema>;
+import { LearnerFormModal, type LearnerFormValues } from './LearnerFormModal';
+import { LearnerDetailsModal } from './LearnerDetailsModal';
 
 export function LearnersPage() {
   const navigate = useNavigate();
@@ -41,93 +27,98 @@ export function LearnersPage() {
 
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [courseFilter, setCourseFilter] = useState<string>('ALL');
+  const [paymentFilter, setPaymentFilter] = useState<string>('ALL');
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   const [editingLearner, setEditingLearner] = useState<Learner | null>(null);
+  const [detailsLearner, setDetailsLearner] = useState<Learner | null>(null);
   const [modalOpen, setModalOpen] = useState(searchParams.get('action') === 'new');
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<LearnerFormValues>({
-    resolver: zodResolver(learnerSchema),
-    defaultValues: {
-      courseId: courses[0]?.id ?? '',
-      assignedInstructorId: instructors[0]?.id ?? '',
-      amountPaid: 3000,
-    },
-  });
-
-  const openAddModal = () => {
-    setEditingLearner(null);
-    reset({
-      name: '',
-      phone: '',
-      email: '',
-      pickupAddress: '',
-      emergencyContact: '',
-      courseId: courses[0]?.id ?? '',
-      assignedInstructorId: instructors[0]?.id ?? '',
-      amountPaid: 3000,
-    });
-    setModalOpen(true);
-  };
-
-  const openEditModal = (learner: Learner) => {
-    setEditingLearner(learner);
-    reset({
-      name: learner.name,
-      phone: learner.phone,
-      email: learner.email,
-      pickupAddress: learner.pickupAddress,
-      emergencyContact: learner.emergencyContact,
-      courseId: learner.courseId,
-      assignedInstructorId: learner.assignedInstructorId,
-      amountPaid: learner.amountPaid,
-    });
-    setModalOpen(true);
-  };
 
   const closeModal = () => {
     setModalOpen(false);
     setEditingLearner(null);
-    if (searchParams.get('action')) {
-      setSearchParams({});
-    }
+    if (searchParams.get('action')) setSearchParams({});
   };
 
-  const onSubmit = (values: LearnerFormValues) => {
+  const handleSave = (
+    values: LearnerFormValues,
+    initialDocs: { idProof: boolean; addressProof: boolean; photo: boolean }
+  ) => {
     const course = courses.find((c) => c.id === values.courseId) ?? courses[0];
     const instructor = instructors.find((i) => i.id === values.assignedInstructorId) ?? instructors[0];
     const paid = Math.min(course.fee, values.amountPaid);
-    const paymentStatus = paid >= course.fee ? 'Paid' : paid > 0 ? 'Partially Paid' : 'Unpaid';
+    const paymentStatus: PaymentStatus =
+      paid >= course.fee ? 'Paid' : paid > 0 ? 'Partially Paid' : 'Unpaid';
 
     if (editingLearner) {
       updateLearner(editingLearner.id, {
         name: values.name,
+        dateOfBirth: values.dateOfBirth,
         phone: values.phone,
         email: values.email,
+        address: values.address,
         pickupAddress: values.pickupAddress,
         emergencyContact: values.emergencyContact,
         courseId: course.id,
         courseName: course.name,
+        enrollmentDate: values.enrollmentDate,
+        preferredVehicleType: values.preferredVehicleType,
         assignedInstructorId: instructor.id,
         assignedInstructorName: instructor.name,
         amountPaid: paid,
         totalFee: course.fee,
         paymentStatus,
+        status: values.status,
       });
-      pushToast({ tone: 'success', title: 'Learner updated', description: `${values.name} saved.` });
+      pushToast({
+        tone: 'success',
+        title: 'Learner updated',
+        description: `${values.name}'s profile and enrollment saved.`,
+      });
     } else {
-      addLearner({
+      const docs: LearnerDocument[] = [];
+      const firstName = values.name.split(' ')[0];
+      if (initialDocs.idProof) {
+        docs.push({
+          id: `doc-id-${Date.now()}`,
+          name: `ID_Proof_${firstName}.pdf`,
+          type: 'ID Proof',
+          status: 'Pending Review',
+          uploadedAt: values.enrollmentDate,
+        });
+      }
+      if (initialDocs.addressProof) {
+        docs.push({
+          id: `doc-addr-${Date.now() + 1}`,
+          name: `Address_Proof_${firstName}.pdf`,
+          type: 'Address Proof',
+          status: 'Pending Review',
+          uploadedAt: values.enrollmentDate,
+        });
+      }
+      if (initialDocs.photo) {
+        docs.push({
+          id: `doc-ph-${Date.now() + 2}`,
+          name: `Photo_${firstName}.jpg`,
+          type: 'Photo',
+          status: 'Verified',
+          uploadedAt: values.enrollmentDate,
+        });
+      }
+
+      const created = addLearner({
         name: values.name,
+        dateOfBirth: values.dateOfBirth,
         phone: values.phone,
         email: values.email,
+        address: values.address,
         pickupAddress: values.pickupAddress,
         emergencyContact: values.emergencyContact,
         courseId: course.id,
         courseName: course.name,
-        enrollmentDate: '2026-12-26',
+        enrollmentDate: values.enrollmentDate,
         purchasedCredits: course.totalLessons,
         reservedCredits: 0,
         completedLessons: 0,
@@ -140,10 +131,15 @@ export function LearnersPage() {
         status: paid > 0 ? 'Active' : 'Awaiting Activation',
         assignedInstructorId: instructor.id,
         assignedInstructorName: instructor.name,
-        preferredVehicleType: course.vehicleType,
+        preferredVehicleType: values.preferredVehicleType,
         licenceStatus: 'Documents Pending',
+        documents: docs,
       });
-      pushToast({ tone: 'success', title: 'Learner enrolled', description: `${values.name} added to ${course.name}.` });
+      pushToast({
+        tone: 'success',
+        title: 'Learner enrolled',
+        description: `${created.name} (${created.enrollmentCode}) enrolled in ${course.name}.`,
+      });
     }
     closeModal();
   };
@@ -155,32 +151,55 @@ export function LearnersPage() {
         !q ||
         l.name.toLowerCase().includes(q) ||
         l.phone.toLowerCase().includes(q) ||
+        l.email.toLowerCase().includes(q) ||
         l.enrollmentCode.toLowerCase().includes(q) ||
         l.courseName.toLowerCase().includes(q);
       const matchesStatus = statusFilter === 'ALL' || l.status === (statusFilter as LearnerStatus);
-      return matchesQuery && matchesStatus;
+      const matchesCourse = courseFilter === 'ALL' || l.courseId === courseFilter;
+      const matchesPayment = paymentFilter === 'ALL' || l.paymentStatus === paymentFilter;
+      return matchesQuery && matchesStatus && matchesCourse && matchesPayment;
     });
-  }, [learners, query, statusFilter]);
+  }, [courseFilter, learners, paymentFilter, query, statusFilter]);
+
+  const hasFilters =
+    Boolean(query) || statusFilter !== 'ALL' || courseFilter !== 'ALL' || paymentFilter !== 'ALL';
+
+  const handleRefresh = () => {
+    setLoadError(null);
+    setIsLoading(true);
+    window.setTimeout(() => {
+      setIsLoading(false);
+      pushToast({ tone: 'info', title: 'Learners directory synced' });
+    }, 350);
+  };
 
   const columns: ColumnDef<Learner, unknown>[] = [
     {
+      accessorKey: 'enrollmentCode',
+      header: 'Learner ID',
+      cell: ({ row }) => (
+        <span className="font-mono text-xs font-bold text-brand-purple tabular-nums">
+          {row.original.enrollmentCode}
+        </span>
+      ),
+    },
+    {
       accessorKey: 'name',
-      header: 'Learner',
+      header: 'Name',
       cell: ({ row }) => (
         <div>
           <p className="font-semibold text-ink-primary">{row.original.name}</p>
-          <p className="text-xs text-ink-secondary tabular-nums">{row.original.enrollmentCode}</p>
+          <p className="text-xs text-ink-secondary truncate max-w-[180px]">{row.original.email}</p>
         </div>
       ),
     },
     {
       accessorKey: 'phone',
-      header: 'Contact',
+      header: 'Phone',
       cell: ({ row }) => (
-        <div className="text-xs">
-          <p className="text-ink-primary tabular-nums">{row.original.phone}</p>
-          <p className="text-ink-secondary truncate max-w-[170px]">{row.original.email}</p>
-        </div>
+        <span className="text-xs text-ink-primary tabular-nums whitespace-nowrap">
+          {row.original.phone}
+        </span>
       ),
     },
     {
@@ -195,9 +214,9 @@ export function LearnersPage() {
     },
     {
       accessorKey: 'enrollmentDate',
-      header: 'Enrolled',
+      header: 'Enrollment Date',
       cell: ({ row }) => (
-        <span className="text-xs text-ink-secondary tabular-nums">
+        <span className="text-xs text-ink-secondary tabular-nums whitespace-nowrap">
           {formatDate(row.original.enrollmentDate)}
         </span>
       ),
@@ -206,7 +225,7 @@ export function LearnersPage() {
       accessorKey: 'progressPercent',
       header: 'Progress',
       cell: ({ row }) => (
-        <div className="w-32">
+        <div className="w-28">
           <div className="flex items-center justify-between text-xs mb-1">
             <span className="tabular-nums font-medium">
               {row.original.completedLessons}/{row.original.totalLessons}
@@ -224,7 +243,7 @@ export function LearnersPage() {
     },
     {
       accessorKey: 'paymentStatus',
-      header: 'Payment',
+      header: 'Payment Status',
       cell: ({ row }) => (
         <div>
           <StatusBadge label={row.original.paymentStatus} />
@@ -236,7 +255,7 @@ export function LearnersPage() {
     },
     {
       accessorKey: 'status',
-      header: 'Status',
+      header: 'Account Status',
       cell: ({ row }) => <StatusBadge label={row.original.status} />,
     },
     {
@@ -245,6 +264,15 @@ export function LearnersPage() {
       enableSorting: false,
       cell: ({ row }) => (
         <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            aria-label={`Quick details for ${row.original.name}`}
+            title="Quick Details"
+            onClick={() => setDetailsLearner(row.original)}
+            className="flex h-8 w-8 items-center justify-center rounded-control border border-line-strong text-ink-secondary hover:bg-brand-cream hover:text-ink-primary"
+          >
+            <Info className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
           <Button
             size="sm"
             variant="outline"
@@ -256,7 +284,11 @@ export function LearnersPage() {
           <button
             type="button"
             aria-label={`Edit ${row.original.name}`}
-            onClick={() => openEditModal(row.original)}
+            title="Edit Learner"
+            onClick={() => {
+              setEditingLearner(row.original);
+              setModalOpen(true);
+            }}
             className="flex h-8 w-8 items-center justify-center rounded-control border border-line-strong text-ink-secondary hover:bg-brand-cream hover:text-ink-primary"
           >
             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -269,107 +301,121 @@ export function LearnersPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Learners Directory"
-        subtitle="Manage enrollments, practical lesson credits, documents, and profiles."
+        title="Learners Management"
+        subtitle="Manage learner enrollments, lesson credits, documents, and complete student profiles."
         actions={
-          <Button leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={openAddModal}>
-            Add Learner
-          </Button>
-        }
-      />
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SearchBar
-          value={query}
-          onChange={setQuery}
-          placeholder="Search by name, phone, code, or course..."
-          className="w-full sm:w-80"
-        />
-        <div className="flex items-center gap-2">
-          <Select
-            label="Filter status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            containerClassName="w-48"
-            options={[
-              { label: 'All Statuses', value: 'ALL' },
-              { label: 'Active', value: 'Active' },
-              { label: 'Frozen', value: 'Frozen' },
-              { label: 'Awaiting Activation', value: 'Awaiting Activation' },
-              { label: 'Completed', value: 'Completed' },
-            ]}
-          />
-        </div>
-      </div>
-
-      <DataTable
-        data={filtered}
-        columns={columns}
-        caption="Enrolled learners directory"
-        onRowClick={(row) => navigate(`/learners/${row.id}`)}
-      />
-
-      <Modal
-        open={modalOpen}
-        onClose={closeModal}
-        title={editingLearner ? `Edit ${editingLearner.name}` : 'Enroll New Learner'}
-        subtitle="Course entitlements and fee snapshot will be recorded automatically."
-        size="lg"
-        footer={
           <>
-            <Button variant="outline" onClick={closeModal}>
-              Cancel
+            <Button
+              variant="outline"
+              leftIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+              onClick={handleRefresh}
+            >
+              Refresh
             </Button>
-            <Button type="submit" form="learner-form">
-              {editingLearner ? 'Save Changes' : 'Create Enrollment'}
+            <Button
+              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => {
+                setEditingLearner(null);
+                setModalOpen(true);
+              }}
+            >
+              Add Learner
             </Button>
           </>
         }
-      >
-        <form id="learner-form" onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
-          <Input label="Full name" required error={errors.name?.message} {...register('name')} />
-          <Input label="Mobile number" required error={errors.phone?.message} {...register('phone')} />
-          <Input label="Email address" type="email" required error={errors.email?.message} {...register('email')} />
-          <Input
-            label="Emergency contact"
-            required
-            error={errors.emergencyContact?.message}
-            {...register('emergencyContact')}
-          />
-          <Input
-            label="Pickup address"
-            required
-            containerClassName="sm:col-span-2"
-            error={errors.pickupAddress?.message}
-            {...register('pickupAddress')}
-          />
-          <Select
-            label="Course package"
-            required
-            error={errors.courseId?.message}
-            options={courses.map((c) => ({
-              label: `${c.name} (${formatCurrency(c.fee)} • ${c.totalLessons} lessons)`,
-              value: c.id,
-            }))}
-            {...register('courseId')}
-          />
-          <Select
-            label="Assigned instructor"
-            required
-            error={errors.assignedInstructorId?.message}
-            options={instructors.map((i) => ({ label: i.name, value: i.id }))}
-            {...register('assignedInstructorId')}
-          />
-          <Input
-            label="Initial / Paid amount (₹)"
-            type="number"
-            min={0}
-            error={errors.amountPaid?.message}
-            helperText="Partial payment activates enrollment immediately."
-            {...register('amountPaid')}
-          />
-        </form>
-      </Modal>
+      />
+
+      <div className="flex flex-wrap items-end gap-3">
+        <SearchBar
+          value={query}
+          onChange={setQuery}
+          placeholder="Search Learner ID, name, phone, email..."
+          className="w-full sm:w-72"
+        />
+        <Select
+          label="Account Status"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          containerClassName="w-44"
+          options={[
+            { label: 'All Statuses', value: 'ALL' },
+            { label: 'Active', value: 'Active' },
+            { label: 'Frozen', value: 'Frozen' },
+            { label: 'Awaiting Activation', value: 'Awaiting Activation' },
+            { label: 'Completed', value: 'Completed' },
+          ]}
+        />
+        <Select
+          label="Course"
+          value={courseFilter}
+          onChange={(e) => setCourseFilter(e.target.value)}
+          containerClassName="w-44"
+          options={[
+            { label: 'All Courses', value: 'ALL' },
+            ...courses.map((c) => ({ label: c.name, value: c.id })),
+          ]}
+        />
+        <Select
+          label="Payment"
+          value={paymentFilter}
+          onChange={(e) => setPaymentFilter(e.target.value)}
+          containerClassName="w-40"
+          options={[
+            { label: 'All Payments', value: 'ALL' },
+            { label: 'Paid', value: 'Paid' },
+            { label: 'Partially Paid', value: 'Partially Paid' },
+            { label: 'Unpaid', value: 'Unpaid' },
+          ]}
+        />
+        {hasFilters && (
+          <Button
+            variant="ghost"
+            size="sm"
+            leftIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => {
+              setQuery('');
+              setStatusFilter('ALL');
+              setCourseFilter('ALL');
+              setPaymentFilter('ALL');
+            }}
+          >
+            Reset
+          </Button>
+        )}
+      </div>
+
+      {isLoading ? (
+        <LoadingSkeleton rows={6} />
+      ) : loadError ? (
+        <ErrorState message={loadError} onRetry={handleRefresh} />
+      ) : (
+        <DataTable
+          data={filtered}
+          columns={columns}
+          caption="Enrolled learners directory"
+          pageSize={6}
+          onRowClick={(row) => navigate(`/learners/${row.id}`)}
+        />
+      )}
+
+      <LearnerFormModal
+        open={modalOpen}
+        onClose={closeModal}
+        editingLearner={editingLearner}
+        courses={courses}
+        instructors={instructors}
+        existingLearners={learners}
+        onSave={handleSave}
+      />
+
+      <LearnerDetailsModal
+        learner={detailsLearner}
+        onClose={() => setDetailsLearner(null)}
+        onEdit={(l) => {
+          setEditingLearner(l);
+          setModalOpen(true);
+        }}
+      />
     </div>
   );
 }

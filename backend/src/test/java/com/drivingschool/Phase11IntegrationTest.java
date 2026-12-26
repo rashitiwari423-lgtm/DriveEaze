@@ -6,11 +6,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.drivingschool.dto.ReportDtos.LearnerReport;
 import com.drivingschool.entity.Course;
 import com.drivingschool.entity.Role;
 import com.drivingschool.entity.User;
 import com.drivingschool.repository.CourseRepository;
 import com.drivingschool.repository.UserRepository;
+import com.drivingschool.service.ReportService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.util.List;
@@ -35,6 +37,7 @@ class Phase11IntegrationTest {
     @Autowired private ObjectMapper objectMapper;
     @Autowired private UserRepository userRepository;
     @Autowired private CourseRepository courseRepository;
+    @Autowired private ReportService reportService;
     @Autowired private PasswordEncoder passwordEncoder;
 
     private String ownerToken;
@@ -128,12 +131,15 @@ class Phase11IntegrationTest {
                 .andExpect(jsonPath("$.answer", containsString("1,200")));
 
         // Learners
+        LearnerReport lr = reportService.getLearnerReport();
         mockMvc.perform(post("/api/chat")
                         .header("Authorization", "Bearer " + staffToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"message\":\"How many active learners are there?\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.answer", containsString("1 learners in the system, of which 1 are active")));
+                .andExpect(jsonPath("$.answer", containsString(
+                        lr.totalLearners() + " learners in the system, of which " + lr.activeLearners() + " are active"
+                )));
 
         // Licences
         mockMvc.perform(post("/api/chat")

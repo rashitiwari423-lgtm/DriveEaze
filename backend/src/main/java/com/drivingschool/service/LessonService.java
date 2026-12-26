@@ -13,7 +13,9 @@ import com.drivingschool.entity.InstructorSkill;
 import com.drivingschool.entity.InstructorStatus;
 import com.drivingschool.entity.Learner;
 import com.drivingschool.entity.Lesson;
+import com.drivingschool.entity.LessonHistoryEventType;
 import com.drivingschool.entity.LessonStatus;
+import com.drivingschool.entity.LessonStatusHistory;
 import com.drivingschool.entity.Role;
 import com.drivingschool.entity.Vehicle;
 import com.drivingschool.entity.VehicleStatus;
@@ -27,13 +29,16 @@ import com.drivingschool.repository.EnrollmentRepository;
 import com.drivingschool.repository.InstructorAvailabilityRepository;
 import com.drivingschool.repository.InstructorLeaveRepository;
 import com.drivingschool.repository.InstructorRepository;
+import com.drivingschool.repository.LearnerRepository;
 import com.drivingschool.repository.LessonRepository;
+import com.drivingschool.repository.LessonStatusHistoryRepository;
 import com.drivingschool.repository.VehicleMaintenanceRepository;
 import com.drivingschool.repository.VehicleRepository;
 import com.drivingschool.security.CustomUserDetails;
 import com.drivingschool.util.SchedulingRules;
 import com.drivingschool.util.TextNormalizer;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -48,7 +53,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class LessonService {
 
     private final LessonRepository lessonRepository;
+    private final LessonStatusHistoryRepository lessonStatusHistoryRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final LearnerRepository learnerRepository;
     private final InstructorRepository instructorRepository;
     private final InstructorAvailabilityRepository availabilityRepository;
     private final InstructorLeaveRepository leaveRepository;
@@ -57,13 +64,16 @@ public class LessonService {
     private final LearnerService learnerService;
     private final InstructorService instructorService;
     private final VehicleService vehicleService;
+    private final NumberSequenceService numberSequenceService;
     private final LessonMapper lessonMapper;
     private final AuditLogService auditLogService;
     private final FraudAlertService fraudAlertService;
 
     public LessonService(
             LessonRepository lessonRepository,
+            LessonStatusHistoryRepository lessonStatusHistoryRepository,
             EnrollmentRepository enrollmentRepository,
+            LearnerRepository learnerRepository,
             InstructorRepository instructorRepository,
             InstructorAvailabilityRepository availabilityRepository,
             InstructorLeaveRepository leaveRepository,
@@ -72,12 +82,15 @@ public class LessonService {
             LearnerService learnerService,
             InstructorService instructorService,
             VehicleService vehicleService,
+            NumberSequenceService numberSequenceService,
             LessonMapper lessonMapper,
             AuditLogService auditLogService,
             FraudAlertService fraudAlertService
     ) {
         this.lessonRepository = lessonRepository;
+        this.lessonStatusHistoryRepository = lessonStatusHistoryRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.learnerRepository = learnerRepository;
         this.instructorRepository = instructorRepository;
         this.availabilityRepository = availabilityRepository;
         this.leaveRepository = leaveRepository;
@@ -86,6 +99,7 @@ public class LessonService {
         this.learnerService = learnerService;
         this.instructorService = instructorService;
         this.vehicleService = vehicleService;
+        this.numberSequenceService = numberSequenceService;
         this.lessonMapper = lessonMapper;
         this.auditLogService = auditLogService;
         this.fraudAlertService = fraudAlertService;
@@ -107,12 +121,25 @@ public class LessonService {
         Course course = enrollment.getCourse();
 
         TimeWindow window = resolveAndValidateWindow(request.startTime(), request.endTime(), course);
+        SchedulingRules.validateNotInPast(request.lessonDate(), window.startTime());
 
+        // Fixed lock order prevents cross-resource deadlocks: Learner -> Instructor -> Vehicle
+        Learner lockedLearner = lockLearner(learner.getId());
         Instructor instructor = lockInstructor(request.instructorId());
         Vehicle vehicle = lockVehicle(request.vehicleId());
 
+        long scheduledCount = lessonRepository.countByEnrollmentIdAndStatusIn(
+                enrollment.getId(),
+                SchedulingRules.COUNTED_LESSON_STATUSES
+        );
+        if (scheduledCount >= enrollment.getTotalLessons()) {
+            throw new BusinessRuleException(
+                    "Enrollment lesson limit reached (" + enrollment.getTotalLessons() + " lessons)."
+            );
+        }
+
         validateScheduleEligibilityAndConflicts(
-                learner,
+                lockedLearner,
                 course,
                 instructor,
                 vehicle,
@@ -123,7 +150,8 @@ public class LessonService {
         );
 
         Lesson lesson = new Lesson();
-        lesson.setLearner(learner);
+        lesson.setLessonNumber(numberSequenceService.nextNumber(NumberSequenceService.PREFIX_LESSON));
+        lesson.setLearner(lockedLearner);
         lesson.setEnrollment(enrollment);
         lesson.setInstructor(instructor);
         lesson.setVehicle(vehicle);
@@ -137,11 +165,15 @@ public class LessonService {
         lesson.setNotes(TextNormalizer.trimToNull(request.notes()));
 
         Lesson saved = lessonRepository.save(lesson);
-        auditLogService.recordAction(
-                actor, AuditAction.LESSON_MODIFIED, "LESSON", saved.getId(), saved,
-                null, null, null, "Lesson details updated"
+        recordHistory(
+                saved,
+                LessonHistoryEventType.SCHEDULED,
+                null, null, null, null, null,
+                saved.getLessonDate(), saved.getStartTime(), saved.getEndTime(),
+                saved.getInstructor().getId(), saved.getVehicle().getId(),
+                "Lesson scheduled",
+                actor.getId()
         );
-        fraudAlertService.checkLessonActivity(saved);
         return lessonMapper.toResponse(saved);
     }
 
@@ -239,6 +271,7 @@ public class LessonService {
         Course course = enrollment.getCourse();
 
         TimeWindow window = resolveAndValidateWindow(request.startTime(), request.endTime(), course);
+        SchedulingRules.validateNotInPast(request.lessonDate(), window.startTime());
 
         Long targetInstructorId = request.instructorId() != null
                 ? request.instructorId()
@@ -247,11 +280,13 @@ public class LessonService {
                 ? request.vehicleId()
                 : lesson.getVehicle().getId();
 
+        // Fixed lock order prevents cross-resource deadlocks: Learner -> Instructor -> Vehicle
+        Learner lockedLearner = lockLearner(learner.getId());
         Instructor instructor = lockInstructor(targetInstructorId);
         Vehicle vehicle = lockVehicle(targetVehicleId);
 
         validateScheduleEligibilityAndConflicts(
-                learner,
+                lockedLearner,
                 course,
                 instructor,
                 vehicle,
@@ -260,6 +295,12 @@ public class LessonService {
                 window.endTime(),
                 lesson.getId()
         );
+
+        LocalDate oldDate = lesson.getLessonDate();
+        LocalTime oldStart = lesson.getStartTime();
+        LocalTime oldEnd = lesson.getEndTime();
+        Long oldInstructorId = lesson.getInstructor().getId();
+        Long oldVehicleId = lesson.getVehicle().getId();
 
         lesson.setInstructor(instructor);
         lesson.setVehicle(vehicle);
@@ -284,11 +325,25 @@ public class LessonService {
                 null, null, null, "Lesson rescheduled"
         );
         fraudAlertService.checkLessonActivity(saved);
+        recordHistory(
+                saved,
+                LessonHistoryEventType.RESCHEDULED,
+                oldDate, oldStart, oldEnd, oldInstructorId, oldVehicleId,
+                saved.getLessonDate(), saved.getStartTime(), saved.getEndTime(),
+                saved.getInstructor().getId(), saved.getVehicle().getId(),
+                "Lesson rescheduled",
+                actor.getId()
+        );
         return lessonMapper.toResponse(saved);
     }
 
     @Transactional
     public LessonResponse cancelLesson(Long id, CustomUserDetails actor) {
+        return cancelLesson(id, null, actor);
+    }
+
+    @Transactional
+    public LessonResponse cancelLesson(Long id, String reason, CustomUserDetails actor) {
         Lesson lesson = requireLesson(id);
         enforceLessonManageAccess(lesson, actor);
 
@@ -299,8 +354,57 @@ public class LessonService {
             throw new BusinessRuleException("Completed lessons cannot be cancelled.");
         }
 
+        String normalizedReason = TextNormalizer.trimToNull(reason);
         lesson.setStatus(LessonStatus.CANCELLED);
-        return lessonMapper.toResponse(lessonRepository.save(lesson));
+        lesson.setCancellationReason(normalizedReason);
+        lesson.setCancelledAt(Instant.now());
+        lesson.setCancelledByUserId(actor.getId());
+
+        Lesson saved = lessonRepository.save(lesson);
+        recordHistory(
+                saved,
+                LessonHistoryEventType.CANCELLED,
+                saved.getLessonDate(), saved.getStartTime(), saved.getEndTime(),
+                saved.getInstructor().getId(), saved.getVehicle().getId(),
+                null, null, null, null, null,
+                normalizedReason != null ? normalizedReason : "Lesson cancelled",
+                actor.getId()
+        );
+        return lessonMapper.toResponse(saved);
+    }
+
+    private void recordHistory(
+            Lesson lesson,
+            LessonHistoryEventType eventType,
+            LocalDate oldDate,
+            LocalTime oldStart,
+            LocalTime oldEnd,
+            Long oldInstructorId,
+            Long oldVehicleId,
+            LocalDate newDate,
+            LocalTime newStart,
+            LocalTime newEnd,
+            Long newInstructorId,
+            Long newVehicleId,
+            String reason,
+            Long changedByUserId
+    ) {
+        LessonStatusHistory history = new LessonStatusHistory();
+        history.setLesson(lesson);
+        history.setEventType(eventType);
+        history.setOldLessonDate(oldDate);
+        history.setOldStartTime(oldStart);
+        history.setOldEndTime(oldEnd);
+        history.setOldInstructorId(oldInstructorId);
+        history.setOldVehicleId(oldVehicleId);
+        history.setNewLessonDate(newDate);
+        history.setNewStartTime(newStart);
+        history.setNewEndTime(newEnd);
+        history.setNewInstructorId(newInstructorId);
+        history.setNewVehicleId(newVehicleId);
+        history.setReason(reason);
+        history.setChangedByUserId(changedByUserId);
+        lessonStatusHistoryRepository.save(history);
     }
 
     private void validateEnrollmentForScheduling(Enrollment enrollment, Learner learner) {
@@ -428,10 +532,17 @@ public class LessonService {
         SchedulingRules.validateWithinSchoolHours(startTime, endTime);
 
         int durationMinutes = (int) Duration.between(startTime, endTime).toMinutes();
-        if (durationMinutes <= 0) {
-            throw new BusinessRuleException("Lesson duration must be positive.");
+        if (durationMinutes != courseDuration) {
+            throw new BusinessRuleException(
+                    "Lesson duration must match course duration of " + courseDuration + " minutes."
+            );
         }
         return new TimeWindow(startTime, endTime, durationMinutes);
+    }
+
+    private Learner lockLearner(Long learnerId) {
+        return learnerRepository.findByIdForUpdate(learnerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Learner not found with id: " + learnerId));
     }
 
     private Instructor lockInstructor(Long instructorId) {

@@ -27,6 +27,7 @@ import type {
   FreezeRequest,
   Instructor,
   Learner,
+  LearnerDocument,
   LicenceCase,
   LogbookEvent,
   NotificationItem,
@@ -34,9 +35,10 @@ import type {
   ShareLink,
   SkillProgress,
   Vehicle,
+  VehicleCategory,
   VehicleStatus,
 } from '@/types/domain';
-import { hasTimeOverlap } from '@/utils/formatters';
+import { hasTimeOverlap, normalizePhone } from '@/utils/formatters';
 
 export interface CreateBookingInput {
   date: string;
@@ -46,6 +48,26 @@ export interface CreateBookingInput {
   instructorId: string;
   vehicleId: string;
   lessonType: Booking['lessonType'];
+}
+
+export interface BookTrialInput {
+  date: string;
+  slot: string; // e.g. '10:30 – 11:00'
+  instructorId: string;
+  vehicleId: string;
+  note?: string;
+}
+
+export interface ConvertEnquiryInput {
+  courseId?: string;
+  instructorId: string;
+  vehiclePreference?: VehicleCategory;
+  initialPayment?: number;
+  dateOfBirth?: string;
+  address?: string;
+  pickupAddress?: string;
+  emergencyContact?: string;
+  allowDuplicatePhone?: boolean;
 }
 
 export interface ActionResult<T = undefined> {
@@ -70,13 +92,17 @@ interface AppDataContextValue {
   logbookEvents: LogbookEvent[];
   notifications: NotificationItem[];
 
-  addLearner: (learner: Omit<Learner, 'id' | 'enrollmentCode' | 'skills' | 'documents' | 'practiceTests'>) => Learner;
+  addLearner: (learner: Omit<Learner, 'id' | 'enrollmentCode' | 'skills' | 'documents' | 'practiceTests'> & { documents?: LearnerDocument[] }) => Learner;
   updateLearner: (id: string, patch: Partial<Learner>) => void;
+  addLearnerDocument: (learnerId: string, doc: Omit<LearnerDocument, 'id' | 'uploadedAt'>) => void;
+  updateLearnerDocumentStatus: (learnerId: string, docId: string, status: LearnerDocument['status']) => void;
   updateLearnerSkill: (learnerId: string, skillName: SkillProgress['skill'], rating: SkillProgress['rating'], score: number, note?: string) => void;
 
   addEnquiry: (enquiry: Omit<Enquiry, 'id' | 'createdAt' | 'followUps'>) => Enquiry;
-  updateEnquiryStatus: (id: string, status: EnquiryStatus, note?: string) => void;
-  convertEnquiryToLearner: (enquiryId: string, instructorId: string, initialPayment?: number) => ActionResult<Learner>;
+  updateEnquiry: (id: string, patch: Partial<Enquiry>) => void;
+  updateEnquiryStatus: (id: string, status: EnquiryStatus, note?: string, nextFollowUp?: string) => void;
+  bookEnquiryTrial: (enquiryId: string, input: BookTrialInput) => ActionResult<Enquiry>;
+  convertEnquiryToLearner: (enquiryId: string, instructorIdOrInput: string | ConvertEnquiryInput, initialPayment?: number) => ActionResult<Learner>;
 
   addCourse: (course: Omit<Course, 'id' | 'enrolledCount'>) => Course;
   updateCourse: (id: string, patch: Partial<Course>) => void;
@@ -145,7 +171,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         { skill: 'Traffic awareness', rating: 'Not Assessed', score: 0, lastUpdated: payload.enrollmentDate },
         { skill: 'Road signs', rating: 'Not Assessed', score: 0, lastUpdated: payload.enrollmentDate },
       ],
-      documents: [],
+      documents: payload.documents ?? [],
       practiceTests: [],
     };
     setLearners((prev) => [newLearner, ...prev]);
@@ -155,6 +181,36 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const updateLearner = useCallback((id: string, patch: Partial<Learner>) => {
     setLearners((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   }, []);
+
+  const addLearnerDocument: AppDataContextValue['addLearnerDocument'] = useCallback(
+    (learnerId, doc) => {
+      const nextDoc: LearnerDocument = {
+        ...doc,
+        id: `doc-${Date.now()}`,
+        uploadedAt: '2026-12-26',
+      };
+      setLearners((prev) =>
+        prev.map((l) => (l.id === learnerId ? { ...l, documents: [nextDoc, ...l.documents] } : l))
+      );
+    },
+    []
+  );
+
+  const updateLearnerDocumentStatus: AppDataContextValue['updateLearnerDocumentStatus'] = useCallback(
+    (learnerId, docId, status) => {
+      setLearners((prev) =>
+        prev.map((l) =>
+          l.id === learnerId
+            ? {
+                ...l,
+                documents: l.documents.map((d) => (d.id === docId ? { ...d, status } : d)),
+              }
+            : l
+        )
+      );
+    },
+    []
+  );
 
   const updateLearnerSkill: AppDataContextValue['updateLearnerSkill'] = useCallback(
     (learnerId, skillName, rating, score, note) => {
@@ -206,38 +262,129 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     return newEnq;
   }, []);
 
-  const updateEnquiryStatus = useCallback((id: string, status: EnquiryStatus, note?: string) => {
-    setEnquiries((prev) =>
-      prev.map((e) => {
-        if (e.id !== id) return e;
-        const followUps = note
-          ? [
-              { id: `fu-${Date.now()}`, date: '2026-12-26', note, by: e.assignedStaff },
-              ...e.followUps,
-            ]
-          : e.followUps;
-        return { ...e, status, followUps };
-      })
-    );
+  const updateEnquiry = useCallback((id: string, patch: Partial<Enquiry>) => {
+    setEnquiries((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
   }, []);
 
+  const updateEnquiryStatus = useCallback(
+    (id: string, status: EnquiryStatus, note?: string, nextFollowUp?: string) => {
+      setEnquiries((prev) =>
+        prev.map((e) => {
+          if (e.id !== id) return e;
+          const followUps = note
+            ? [
+                { id: `fu-${Date.now()}`, date: '2026-12-26', note, by: e.assignedStaff },
+                ...e.followUps,
+              ]
+            : e.followUps;
+          return {
+            ...e,
+            status,
+            nextFollowUp: nextFollowUp ?? e.nextFollowUp,
+            followUps,
+          };
+        })
+      );
+    },
+    []
+  );
+
+  const bookEnquiryTrial: AppDataContextValue['bookEnquiryTrial'] = useCallback(
+    (enquiryId, input) => {
+      const enq = enquiries.find((e) => e.id === enquiryId);
+      const inst = instructors.find((i) => i.id === input.instructorId);
+      const veh = vehicles.find((v) => v.id === input.vehicleId);
+      if (!enq || !inst || !veh) {
+        return { ok: false, error: 'Select a valid instructor and vehicle for the trial.' };
+      }
+      if (veh.status === 'Breakdown' || veh.status === 'Maintenance' || veh.status === 'Inactive') {
+        return { ok: false, error: `${veh.name} is currently ${veh.status} and cannot be used for trials.` };
+      }
+      const [rawStart, rawEnd] = input.slot.split(/[–-]/).map((s) => s.trim());
+      if (rawStart && rawEnd) {
+        const conflict = bookings.find(
+          (b) =>
+            b.date === input.date &&
+            b.status !== 'Cancelled' &&
+            (b.instructorId === inst.id || b.vehicleId === veh.id) &&
+            hasTimeOverlap(b.startTime, b.endTime, rawStart, rawEnd)
+        );
+        if (conflict) {
+          return {
+            ok: false,
+            error: `Resource conflict: ${conflict.instructorName} / ${conflict.vehicleName} already booked ${conflict.startTime}–${conflict.endTime}.`,
+          };
+        }
+      }
+
+      let updatedEnq: Enquiry | undefined;
+      setEnquiries((prev) =>
+        prev.map((e) => {
+          if (e.id !== enquiryId) return e;
+          updatedEnq = {
+            ...e,
+            status: 'Trial Scheduled',
+            trialBookingDate: input.date,
+            trialSlot: input.slot,
+            trialInstructorId: inst.id,
+            trialInstructorName: inst.name,
+            trialVehicleId: veh.id,
+            trialVehicleName: veh.name,
+            nextFollowUp: input.date,
+            followUps: [
+              {
+                id: `fu-${Date.now()}`,
+                date: '2026-12-26',
+                note: `Trial booked on ${input.date} (${input.slot}) with ${inst.name} on ${veh.name}.${input.note ? ` ${input.note}` : ''}`,
+                by: e.assignedStaff,
+              },
+              ...e.followUps,
+            ],
+          };
+          return updatedEnq;
+        })
+      );
+
+      return { ok: true, data: updatedEnq };
+    },
+    [bookings, enquiries, instructors, vehicles]
+  );
+
   const convertEnquiryToLearner: AppDataContextValue['convertEnquiryToLearner'] = useCallback(
-    (enquiryId, instructorId, initialPayment = 0) => {
+    (enquiryId, instructorIdOrInput, initialPaymentArg = 0) => {
       const enq = enquiries.find((e) => e.id === enquiryId);
       if (!enq) return { ok: false, error: 'Enquiry not found.' };
-      if (enq.status === 'Enrolled') {
-        return { ok: false, error: 'This enquiry has already been converted into an enrollment.' };
+      if (enq.status === 'Enrolled' || enq.convertedLearnerId || learners.some((l) => l.convertedFromEnquiryId === enquiryId)) {
+        return { ok: false, error: 'This enquiry has already been converted into a learner record.' };
       }
-      const course = courses.find((c) => c.id === enq.desiredCourseId) ?? courses[0];
-      const instructor = instructors.find((i) => i.id === instructorId) ?? instructors[0];
-      const paid = Math.min(course.fee, Math.max(0, initialPayment));
+
+      const opts: ConvertEnquiryInput =
+        typeof instructorIdOrInput === 'string'
+          ? { instructorId: instructorIdOrInput, initialPayment: initialPaymentArg }
+          : instructorIdOrInput;
+
+      const duplicatePhoneMatch = learners.find(
+        (l) => normalizePhone(l.phone) === normalizePhone(enq.phone)
+      );
+      if (duplicatePhoneMatch && !opts.allowDuplicatePhone) {
+        return {
+          ok: false,
+          error: `A learner (${duplicatePhoneMatch.name}, ${duplicatePhoneMatch.enrollmentCode}) already uses phone ${enq.phone}. Confirm shared/family phone to proceed.`,
+        };
+      }
+
+      const course = courses.find((c) => c.id === (opts.courseId ?? enq.desiredCourseId)) ?? courses[0];
+      const instructor = instructors.find((i) => i.id === opts.instructorId) ?? instructors[0];
+      const paid = Math.min(course.fee, Math.max(0, opts.initialPayment ?? 0));
 
       const created = addLearner({
         name: enq.name,
+        dateOfBirth: opts.dateOfBirth || '2002-01-01',
         phone: enq.phone,
         email: enq.email,
-        pickupAddress: enq.pickupArea,
-        emergencyContact: enq.phone,
+        address: opts.address || enq.address,
+        pickupAddress: opts.pickupAddress || enq.pickupArea,
+        emergencyContact: opts.emergencyContact || enq.phone,
         courseId: course.id,
         courseName: course.name,
         enrollmentDate: '2026-12-26',
@@ -253,13 +400,31 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         status: paid > 0 ? 'Active' : 'Awaiting Activation',
         assignedInstructorId: instructor.id,
         assignedInstructorName: instructor.name,
-        preferredVehicleType: course.vehicleType,
+        preferredVehicleType: opts.vehiclePreference ?? enq.preferredVehicle ?? course.vehicleType,
         femaleInstructorPreferred: enq.femaleInstructorPreferred,
         licenceStatus: enq.hasLearnersLicence ? 'LL Issued' : 'Documents Pending',
+        convertedFromEnquiryId: enq.id,
       });
 
       setEnquiries((prev) =>
-        prev.map((e) => (e.id === enquiryId ? { ...e, status: 'Enrolled' } : e))
+        prev.map((e) =>
+          e.id === enquiryId
+            ? {
+                ...e,
+                status: 'Enrolled',
+                convertedLearnerId: created.id,
+                followUps: [
+                  {
+                    id: `fu-${Date.now()}`,
+                    date: '2026-12-26',
+                    note: `Converted to learner ${created.enrollmentCode} (${course.name}).`,
+                    by: e.assignedStaff,
+                  },
+                  ...e.followUps,
+                ],
+              }
+            : e
+        )
       );
 
       if (paid > 0) {
@@ -286,7 +451,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
       return { ok: true, data: created };
     },
-    [addLearner, courses, enquiries, instructors]
+    [addLearner, courses, enquiries, instructors, learners]
   );
 
   const addCourse: AppDataContextValue['addCourse'] = useCallback((payload) => {
@@ -871,9 +1036,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         notifications,
         addLearner,
         updateLearner,
+        addLearnerDocument,
+        updateLearnerDocumentStatus,
         updateLearnerSkill,
         addEnquiry,
+        updateEnquiry,
         updateEnquiryStatus,
+        bookEnquiryTrial,
         convertEnquiryToLearner,
         addCourse,
         updateCourse,

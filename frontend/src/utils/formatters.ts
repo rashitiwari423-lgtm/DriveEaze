@@ -62,6 +62,11 @@ export function hasTimeOverlap(
   return toMin(existingStart) < toMin(requestedEnd) && toMin(existingEnd) > toMin(requestedStart);
 }
 
+export function normalizePhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
 export function exportToCsv(filename: string, headers: string[], rows: Array<Array<string | number>>): void {
   const escapeCell = (value: string | number) => {
     const str = String(value ?? '');
