@@ -26,6 +26,7 @@ import com.drivingschool.repository.EnrollmentRepository;
 import com.drivingschool.repository.InstructorAvailabilityRepository;
 import com.drivingschool.repository.InstructorLeaveRepository;
 import com.drivingschool.repository.InstructorRepository;
+import com.drivingschool.repository.LearnerRepository;
 import com.drivingschool.repository.LessonRepository;
 import com.drivingschool.repository.VehicleMaintenanceRepository;
 import com.drivingschool.repository.VehicleRepository;
@@ -48,6 +49,7 @@ public class LessonService {
 
     private final LessonRepository lessonRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final LearnerRepository learnerRepository;
     private final InstructorRepository instructorRepository;
     private final InstructorAvailabilityRepository availabilityRepository;
     private final InstructorLeaveRepository leaveRepository;
@@ -61,6 +63,7 @@ public class LessonService {
     public LessonService(
             LessonRepository lessonRepository,
             EnrollmentRepository enrollmentRepository,
+            LearnerRepository learnerRepository,
             InstructorRepository instructorRepository,
             InstructorAvailabilityRepository availabilityRepository,
             InstructorLeaveRepository leaveRepository,
@@ -73,6 +76,7 @@ public class LessonService {
     ) {
         this.lessonRepository = lessonRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.learnerRepository = learnerRepository;
         this.instructorRepository = instructorRepository;
         this.availabilityRepository = availabilityRepository;
         this.leaveRepository = leaveRepository;
@@ -100,12 +104,25 @@ public class LessonService {
         Course course = enrollment.getCourse();
 
         TimeWindow window = resolveAndValidateWindow(request.startTime(), request.endTime(), course);
+        SchedulingRules.validateNotInPast(request.lessonDate(), window.startTime());
 
+        // Fixed lock order prevents cross-resource deadlocks: Learner -> Instructor -> Vehicle
+        Learner lockedLearner = lockLearner(learner.getId());
         Instructor instructor = lockInstructor(request.instructorId());
         Vehicle vehicle = lockVehicle(request.vehicleId());
 
+        long scheduledCount = lessonRepository.countByEnrollmentIdAndStatusIn(
+                enrollment.getId(),
+                SchedulingRules.COUNTED_LESSON_STATUSES
+        );
+        if (scheduledCount >= enrollment.getTotalLessons()) {
+            throw new BusinessRuleException(
+                    "Enrollment lesson limit reached (" + enrollment.getTotalLessons() + " lessons)."
+            );
+        }
+
         validateScheduleEligibilityAndConflicts(
-                learner,
+                lockedLearner,
                 course,
                 instructor,
                 vehicle,
@@ -116,7 +133,7 @@ public class LessonService {
         );
 
         Lesson lesson = new Lesson();
-        lesson.setLearner(learner);
+        lesson.setLearner(lockedLearner);
         lesson.setEnrollment(enrollment);
         lesson.setInstructor(instructor);
         lesson.setVehicle(vehicle);
@@ -220,6 +237,7 @@ public class LessonService {
         Course course = enrollment.getCourse();
 
         TimeWindow window = resolveAndValidateWindow(request.startTime(), request.endTime(), course);
+        SchedulingRules.validateNotInPast(request.lessonDate(), window.startTime());
 
         Long targetInstructorId = request.instructorId() != null
                 ? request.instructorId()
@@ -228,11 +246,13 @@ public class LessonService {
                 ? request.vehicleId()
                 : lesson.getVehicle().getId();
 
+        // Fixed lock order prevents cross-resource deadlocks: Learner -> Instructor -> Vehicle
+        Learner lockedLearner = lockLearner(learner.getId());
         Instructor instructor = lockInstructor(targetInstructorId);
         Vehicle vehicle = lockVehicle(targetVehicleId);
 
         validateScheduleEligibilityAndConflicts(
-                learner,
+                lockedLearner,
                 course,
                 instructor,
                 vehicle,
@@ -400,10 +420,17 @@ public class LessonService {
         SchedulingRules.validateWithinSchoolHours(startTime, endTime);
 
         int durationMinutes = (int) Duration.between(startTime, endTime).toMinutes();
-        if (durationMinutes <= 0) {
-            throw new BusinessRuleException("Lesson duration must be positive.");
+        if (durationMinutes != courseDuration) {
+            throw new BusinessRuleException(
+                    "Lesson duration must match course duration of " + courseDuration + " minutes."
+            );
         }
         return new TimeWindow(startTime, endTime, durationMinutes);
+    }
+
+    private Learner lockLearner(Long learnerId) {
+        return learnerRepository.findByIdForUpdate(learnerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Learner not found with id: " + learnerId));
     }
 
     private Instructor lockInstructor(Long instructorId) {

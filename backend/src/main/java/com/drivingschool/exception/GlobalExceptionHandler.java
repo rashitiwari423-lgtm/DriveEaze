@@ -6,6 +6,9 @@ import java.time.Instant;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -65,6 +68,35 @@ public class GlobalExceptionHandler {
             HttpServletRequest request
     ) {
         return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler({
+            PessimisticLockingFailureException.class,
+            OptimisticLockingFailureException.class
+    })
+    public ResponseEntity<ApiErrorResponse> handleLockConflict(
+            RuntimeException ex,
+            HttpServletRequest request
+    ) {
+        log.warn("Concurrent lock conflict at {}", request.getRequestURI());
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                "The resource is currently being modified by another request. Please retry.",
+                request.getRequestURI()
+        );
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleDataIntegrity(
+            DataIntegrityViolationException ex,
+            HttpServletRequest request
+    ) {
+        log.warn("Data integrity constraint violation at {}", request.getRequestURI());
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                "The request conflicts with existing data or database constraints.",
+                request.getRequestURI()
+        );
     }
 
     @ExceptionHandler(BusinessRuleException.class)
