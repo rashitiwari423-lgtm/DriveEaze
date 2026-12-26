@@ -7,7 +7,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, role?: UserRole) => Promise<AuthUser>;
+  login: (email: string, password: string, role?: UserRole) => Promise<AuthUser>;
   switchRole: (role: UserRole) => void;
   logout: () => void;
 }
@@ -50,10 +50,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [user]);
 
-  const login = useCallback(async (email: string, role?: UserRole) => {
+  const login = useCallback(async (email: string, password: string, role?: UserRole) => {
     setIsLoading(true);
     try {
-      const response = await authApi.login(email, role);
+      const response = await authApi.login(email, password, role);
       localStorage.setItem(STORAGE_TOKEN_KEY, response.token);
       setUser(response.user);
       return response.user;

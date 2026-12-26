@@ -46,7 +46,7 @@ export function LoginPage() {
 
   const onSubmit = async (values: LoginFormValues) => {
     try {
-      const signedIn = await login(values.email);
+      const signedIn = await login(values.email, values.password);
       pushToast({
         tone: 'success',
         title: `Signed in as ${signedIn.name}`,
@@ -60,7 +60,7 @@ export function LoginPage() {
 
   const quickLoginRole = async (role: UserRole, email: string) => {
     setValue('email', email);
-    const signedIn = await login(email, role);
+    const signedIn = await login(email, 'FirstGear#2026', role);
     navigate(getHomeRouteForRole(signedIn.role));
   };
 

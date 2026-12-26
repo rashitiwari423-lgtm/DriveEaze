@@ -35,10 +35,47 @@ import type {
   Vehicle,
 } from '@/types/domain';
 
+interface BackendUserSummary {
+  id: number | string;
+  name: string;
+  email: string;
+  phone?: string | null;
+  role: UserRole;
+  active?: boolean;
+}
+
+interface BackendAuthResponse {
+  token: string;
+  user: BackendUserSummary;
+}
+
+const ROLE_LABELS: Record<UserRole, string> = {
+  OWNER: 'Owner / Admin',
+  STAFF: 'Front Desk Staff',
+  INSTRUCTOR: 'Senior Instructor',
+  LEARNER: 'Learner',
+};
+
+function mapBackendUser(u: BackendUserSummary): AuthUser {
+  const parts = (u.name || 'FG').trim().split(/\s+/);
+  const initials = parts.slice(0, 2).map((p) => p[0]?.toUpperCase() ?? '').join('') || 'FG';
+  return {
+    id: String(u.id),
+    name: u.name,
+    email: u.email,
+    role: u.role,
+    roleLabel: ROLE_LABELS[u.role] ?? u.role,
+    avatarInitials: initials,
+    phone: u.phone ?? '+91 98220 00000',
+    instructorId: u.role === 'INSTRUCTOR' ? 'inst-1' : undefined,
+    learnerId: u.role === 'LEARNER' ? 'lrn-1' : undefined,
+  };
+}
+
 export const authApi = {
-  login: (email: string, role?: UserRole) =>
-    requestWithFallback<{ token: string; user: AuthUser }>(
-      { url: '/auth/login', method: 'POST', data: { email, role } },
+  login: async (email: string, password: string, role?: UserRole) => {
+    const res = await requestWithFallback<BackendAuthResponse | { token: string; user: AuthUser }>(
+      { url: '/auth/login', method: 'POST', data: { email, password } },
       () => {
         const chosenRole =
           role ??
@@ -54,6 +91,26 @@ export const authApi = {
           user: DEMO_USERS[chosenRole],
         };
       }
+    );
+    const mappedUser = 'roleLabel' in res.user ? res.user : mapBackendUser(res.user);
+    return { token: res.token, user: mappedUser };
+  },
+  me: async () => {
+    const res = await requestWithFallback<BackendUserSummary | AuthUser>(
+      { url: '/auth/me', method: 'GET' },
+      () => DEMO_USERS.OWNER
+    );
+    return 'roleLabel' in res ? res : mapBackendUser(res);
+  },
+  logout: () =>
+    requestWithFallback<{ message: string }>(
+      { url: '/auth/logout', method: 'POST' },
+      () => ({ message: 'Logged out locally.' })
+    ),
+  health: () =>
+    requestWithFallback<{ status: string; service: string }>(
+      { url: '/health', method: 'GET' },
+      () => ({ status: 'UP', service: 'FirstGear Frontend Workspace' })
     ),
   requestPasswordReset: (email: string) =>
     requestWithFallback<{ sent: boolean; message: string }>(
