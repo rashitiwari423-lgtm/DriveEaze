@@ -51,8 +51,10 @@
 | 6 | `V202612261430__enhance_auth_and_rbac_schema.sql` | `roles`, `user_roles`, lockout/lifecycle columns on `users`, `refresh_tokens`, `security_events` *(Rashi applied collation fix in `b37e33c`)* |
 | 7 | `V202612261715__harden_phase2_integrity_and_history.sql` | `number_sequences`, business codes, `@Version`, `CHECK`s, `enrollments.active_key`, `enquiry_status_history`, `enrollment_status_history` |
 | 8 | `V202612261730__harden_phase3_scheduling_and_history.sql` | `instructors`/`availabilities`/`leaves`/`vehicles`/`lessons` hardening, 3 exact-slot backup `UNIQUE` columns, `lesson_status_history` |
+| 9 | `V202612261630`..`V202612262430` | M2 Phases 4–10 tables (breakdown, skills, licence/RTO, payments/freeze, share links, fraud, expenses) |
+| 10 | `V202612262500__harden_phase4_breakdown_and_recovery.sql` | `vehicle_breakdowns` hardening (`BRK-`, `previous_vehicle_status`, `version`, CHECKs) + `breakdown_affected_lessons` snapshot table |
 
-- **Next migration version MUST be strictly later than `202612261730`** (format: `VyyyyMMddHHmm__description.sql`).
+- **Next migration version MUST be strictly later than `202612262500`** (format: `VyyyyMMddHHmm__description.sql`).
 - Always check `ls backend/src/main/resources/db/migration/` before creating a new migration.
 
 ---

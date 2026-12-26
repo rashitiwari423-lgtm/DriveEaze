@@ -5,6 +5,7 @@ import com.drivingschool.dto.LessonResponse;
 import com.drivingschool.dto.RescheduleLessonRequest;
 import com.drivingschool.dto.UpdateLessonRequest;
 import com.drivingschool.entity.AuditAction;
+import com.drivingschool.entity.BreakdownStatus;
 import com.drivingschool.entity.Course;
 import com.drivingschool.entity.Enrollment;
 import com.drivingschool.entity.EnrollmentStatus;
@@ -32,6 +33,7 @@ import com.drivingschool.repository.InstructorRepository;
 import com.drivingschool.repository.LearnerRepository;
 import com.drivingschool.repository.LessonRepository;
 import com.drivingschool.repository.LessonStatusHistoryRepository;
+import com.drivingschool.repository.VehicleBreakdownRepository;
 import com.drivingschool.repository.VehicleMaintenanceRepository;
 import com.drivingschool.repository.VehicleRepository;
 import com.drivingschool.security.CustomUserDetails;
@@ -60,6 +62,7 @@ public class LessonService {
     private final InstructorAvailabilityRepository availabilityRepository;
     private final InstructorLeaveRepository leaveRepository;
     private final VehicleRepository vehicleRepository;
+    private final VehicleBreakdownRepository vehicleBreakdownRepository;
     private final VehicleMaintenanceRepository maintenanceRepository;
     private final LearnerService learnerService;
     private final InstructorService instructorService;
@@ -78,6 +81,7 @@ public class LessonService {
             InstructorAvailabilityRepository availabilityRepository,
             InstructorLeaveRepository leaveRepository,
             VehicleRepository vehicleRepository,
+            VehicleBreakdownRepository vehicleBreakdownRepository,
             VehicleMaintenanceRepository maintenanceRepository,
             LearnerService learnerService,
             InstructorService instructorService,
@@ -95,6 +99,7 @@ public class LessonService {
         this.availabilityRepository = availabilityRepository;
         this.leaveRepository = leaveRepository;
         this.vehicleRepository = vehicleRepository;
+        this.vehicleBreakdownRepository = vehicleBreakdownRepository;
         this.maintenanceRepository = maintenanceRepository;
         this.learnerService = learnerService;
         this.instructorService = instructorService;
@@ -463,6 +468,12 @@ public class LessonService {
         if (!vehicle.isActive() || vehicle.getStatus() != VehicleStatus.AVAILABLE) {
             throw new BusinessRuleException(
                     "Vehicle " + vehicle.getVehicleNumber() + " is not available for booking (status: " + vehicle.getStatus() + ")."
+            );
+        }
+
+        if (vehicleBreakdownRepository.existsByVehicleIdAndStatus(vehicle.getId(), BreakdownStatus.OPEN)) {
+            throw new BusinessRuleException(
+                    "Vehicle " + vehicle.getVehicleNumber() + " has an open breakdown and cannot be scheduled."
             );
         }
 

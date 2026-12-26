@@ -13,6 +13,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.Instant;
 
 /**
@@ -26,6 +27,9 @@ public class VehicleBreakdown {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "breakdown_number", unique = true, length = 30)
+    private String breakdownNumber;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "vehicle_id", nullable = false)
     private Vehicle vehicle;
@@ -33,6 +37,9 @@ public class VehicleBreakdown {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "reported_by_user_id", nullable = false)
     private User reportedBy;
+
+    @Column(name = "breakdown_type", nullable = false, length = 40)
+    private String breakdownType = "OTHER";
 
     @Column(name = "reported_at", nullable = false)
     private Instant reportedAt;
@@ -48,12 +55,26 @@ public class VehicleBreakdown {
     @Column(name = "status", nullable = false, length = 20)
     private BreakdownStatus status = BreakdownStatus.OPEN;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "previous_vehicle_status", length = 20)
+    private VehicleStatus previousVehicleStatus;
+
     @Column(name = "resolved_at")
     private Instant resolvedAt;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "resolved_by_user_id")
     private User resolvedBy;
+
+    @Column(name = "resolution_notes", length = 500)
+    private String resolutionNotes;
+
+    @Column(name = "closed_at")
+    private Instant closedAt;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 0L;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -82,6 +103,50 @@ public class VehicleBreakdown {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public String getBreakdownNumber() {
+        return breakdownNumber;
+    }
+
+    public void setBreakdownNumber(String breakdownNumber) {
+        this.breakdownNumber = breakdownNumber;
+    }
+
+    public String getBreakdownType() {
+        return breakdownType;
+    }
+
+    public void setBreakdownType(String breakdownType) {
+        this.breakdownType = breakdownType;
+    }
+
+    public VehicleStatus getPreviousVehicleStatus() {
+        return previousVehicleStatus;
+    }
+
+    public void setPreviousVehicleStatus(VehicleStatus previousVehicleStatus) {
+        this.previousVehicleStatus = previousVehicleStatus;
+    }
+
+    public String getResolutionNotes() {
+        return resolutionNotes;
+    }
+
+    public void setResolutionNotes(String resolutionNotes) {
+        this.resolutionNotes = resolutionNotes;
+    }
+
+    public Instant getClosedAt() {
+        return closedAt;
+    }
+
+    public void setClosedAt(Instant closedAt) {
+        this.closedAt = closedAt;
+    }
+
+    public Long getVersion() {
+        return version;
     }
 
     public Vehicle getVehicle() {

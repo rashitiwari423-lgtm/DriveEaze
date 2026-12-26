@@ -7,10 +7,16 @@ import com.drivingschool.dto.ReplaceVehicleRequest;
 import com.drivingschool.dto.ReplaceVehicleResponse;
 import com.drivingschool.dto.ReplacementVehicleResponse;
 import com.drivingschool.entity.AuditAction;
+import com.drivingschool.entity.BreakdownAffectedLesson;
+import com.drivingschool.entity.BreakdownRecoveryStatus;
 import com.drivingschool.entity.BreakdownStatus;
+import com.drivingschool.entity.Instructor;
 import com.drivingschool.entity.InstructorStatus;
+import com.drivingschool.entity.Learner;
 import com.drivingschool.entity.Lesson;
+import com.drivingschool.entity.LessonHistoryEventType;
 import com.drivingschool.entity.LessonStatus;
+import com.drivingschool.entity.LessonStatusHistory;
 import com.drivingschool.entity.LessonVehicleChange;
 import com.drivingschool.entity.Role;
 import com.drivingschool.entity.User;
@@ -23,7 +29,11 @@ import com.drivingschool.exception.ResourceNotFoundException;
 import com.drivingschool.exception.SchedulingConflictException;
 import com.drivingschool.mapper.BreakdownMapper;
 import com.drivingschool.mapper.LessonMapper;
+import com.drivingschool.repository.BreakdownAffectedLessonRepository;
+import com.drivingschool.repository.InstructorRepository;
+import com.drivingschool.repository.LearnerRepository;
 import com.drivingschool.repository.LessonRepository;
+import com.drivingschool.repository.LessonStatusHistoryRepository;
 import com.drivingschool.repository.LessonVehicleChangeRepository;
 import com.drivingschool.repository.UserRepository;
 import com.drivingschool.repository.VehicleBreakdownRepository;
@@ -31,6 +41,7 @@ import com.drivingschool.repository.VehicleMaintenanceRepository;
 import com.drivingschool.repository.VehicleRepository;
 import com.drivingschool.security.CustomUserDetails;
 import com.drivingschool.util.SchedulingRules;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -44,9 +55,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class VehicleReplacementService {
 
     private final LessonRepository lessonRepository;
+    private final LessonStatusHistoryRepository lessonStatusHistoryRepository;
+    private final LearnerRepository learnerRepository;
+    private final InstructorRepository instructorRepository;
     private final VehicleRepository vehicleRepository;
     private final VehicleMaintenanceRepository maintenanceRepository;
     private final VehicleBreakdownRepository breakdownRepository;
+    private final BreakdownAffectedLessonRepository affectedLessonRepository;
     private final LessonVehicleChangeRepository vehicleChangeRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
@@ -58,9 +73,13 @@ public class VehicleReplacementService {
 
     public VehicleReplacementService(
             LessonRepository lessonRepository,
+            LessonStatusHistoryRepository lessonStatusHistoryRepository,
+            LearnerRepository learnerRepository,
+            InstructorRepository instructorRepository,
             VehicleRepository vehicleRepository,
             VehicleMaintenanceRepository maintenanceRepository,
             VehicleBreakdownRepository breakdownRepository,
+            BreakdownAffectedLessonRepository affectedLessonRepository,
             LessonVehicleChangeRepository vehicleChangeRepository,
             UserRepository userRepository,
             NotificationService notificationService,
@@ -71,9 +90,13 @@ public class VehicleReplacementService {
             LessonMapper lessonMapper
     ) {
         this.lessonRepository = lessonRepository;
+        this.lessonStatusHistoryRepository = lessonStatusHistoryRepository;
+        this.learnerRepository = learnerRepository;
+        this.instructorRepository = instructorRepository;
         this.vehicleRepository = vehicleRepository;
         this.maintenanceRepository = maintenanceRepository;
         this.breakdownRepository = breakdownRepository;
+        this.affectedLessonRepository = affectedLessonRepository;
         this.vehicleChangeRepository = vehicleChangeRepository;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
@@ -103,6 +126,9 @@ public class VehicleReplacementService {
                 );
 
         return candidates.stream()
+                .filter(candidate -> !candidate.hasExpiredDocumentOn(lesson.getLessonDate()))
+                .filter(candidate -> !breakdownRepository.existsByVehicleIdAndStatus(
+                        candidate.getId(), BreakdownStatus.OPEN))
                 .filter(candidate -> !lessonRepository.existsVehicleTimeOverlap(
                         candidate.getId(),
                         lesson.getLessonDate(),
@@ -130,9 +156,34 @@ public class VehicleReplacementService {
         Lesson lesson = requireLesson(lessonId);
         ensureLessonReplaceableStatus(lesson);
 
-        Vehicle oldVehicle = lesson.getVehicle();
-        if (oldVehicle.getId().equals(request.replacementVehicleId())) {
+        Long oldVehicleId = lesson.getVehicle().getId();
+        Long replacementVehicleId = request.replacementVehicleId();
+        if (oldVehicleId.equals(replacementVehicleId)) {
             throw new BusinessRuleException("Replacement vehicle must differ from the currently assigned vehicle.");
+        }
+
+        // Fixed lock order matching Phase 3 prevents deadlocks:
+        // Learner -> Instructor -> Vehicles (ascending ID order)
+        Learner lockedLearner = learnerRepository.findByIdForUpdate(lesson.getLearner().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Learner not found."));
+        Instructor lockedInstructor = instructorRepository.findByIdForUpdate(lesson.getInstructor().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Instructor not found."));
+        Vehicle oldVehicle;
+        Vehicle replacementVehicle;
+        if (oldVehicleId < replacementVehicleId) {
+            oldVehicle = vehicleRepository.findByIdForUpdate(oldVehicleId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Original vehicle not found with id: " + oldVehicleId));
+            replacementVehicle = vehicleRepository.findByIdForUpdate(replacementVehicleId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Replacement vehicle not found with id: " + replacementVehicleId));
+        } else {
+            replacementVehicle = vehicleRepository.findByIdForUpdate(replacementVehicleId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Replacement vehicle not found with id: " + replacementVehicleId));
+            oldVehicle = vehicleRepository.findByIdForUpdate(oldVehicleId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Original vehicle not found with id: " + oldVehicleId));
+        }
+
+        if (!lockedLearner.isActive()) {
+            throw new BusinessRuleException("Assigned learner is inactive.");
         }
 
         boolean originalUnavailable = !oldVehicle.isActive()
@@ -147,18 +198,26 @@ public class VehicleReplacementService {
             );
         }
 
-        if (!lesson.getInstructor().isActive() || lesson.getInstructor().getStatus() != InstructorStatus.ACTIVE) {
+        if (!lockedInstructor.isActive() || lockedInstructor.getStatus() != InstructorStatus.ACTIVE) {
             throw new BusinessRuleException("Assigned instructor is inactive.");
         }
-
-        Vehicle replacementVehicle = vehicleRepository.findByIdForUpdate(request.replacementVehicleId())
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Replacement vehicle not found with id: " + request.replacementVehicleId()
-                ));
 
         if (!replacementVehicle.isActive() || replacementVehicle.getStatus() != VehicleStatus.AVAILABLE) {
             throw new BusinessRuleException(
                     "Replacement vehicle " + replacementVehicle.getVehicleNumber() + " is not available."
+            );
+        }
+
+        if (breakdownRepository.existsByVehicleIdAndStatus(replacementVehicle.getId(), BreakdownStatus.OPEN)) {
+            throw new BusinessRuleException(
+                    "Replacement vehicle " + replacementVehicle.getVehicleNumber() + " has an open breakdown."
+            );
+        }
+
+        if (replacementVehicle.hasExpiredDocumentOn(lesson.getLessonDate())) {
+            throw new BusinessRuleException(
+                    "Replacement vehicle " + replacementVehicle.getVehicleNumber()
+                            + " has an expired compliance document on " + lesson.getLessonDate()
             );
         }
 
@@ -213,6 +272,21 @@ public class VehicleReplacementService {
         lesson.setVehicle(replacementVehicle);
         Lesson savedLesson = lessonRepository.save(lesson);
 
+        recordLessonHistory(
+                savedLesson,
+                LessonHistoryEventType.UPDATED,
+                oldVehicle.getId(),
+                replacementVehicle.getId(),
+                savedHistory.getReason(),
+                actor.getId()
+        );
+        resolvePendingRecoveryItems(
+                savedLesson.getId(),
+                BreakdownRecoveryStatus.REPLACED,
+                actor.getId(),
+                savedHistory.getReason()
+        );
+
         notificationService.recordVehicleReplaced(savedLesson, oldVehicle, replacementVehicle);
         auditLogService.recordAction(
                 actor,
@@ -250,6 +324,21 @@ public class VehicleReplacementService {
                 : existingNotes + " | " + appended);
 
         Lesson savedLesson = lessonRepository.save(lesson);
+
+        recordLessonHistory(
+                savedLesson,
+                LessonHistoryEventType.RESCHEDULED,
+                savedLesson.getVehicle().getId(),
+                savedLesson.getVehicle().getId(),
+                "Replacement unavailable: " + reason,
+                actor.getId()
+        );
+        resolvePendingRecoveryItems(
+                savedLesson.getId(),
+                BreakdownRecoveryStatus.RESCHEDULED,
+                actor.getId(),
+                "Replacement unavailable: " + reason
+        );
 
         notificationService.recordReplacementUnavailable(savedLesson, reason);
         auditLogService.recordAction(
@@ -297,6 +386,50 @@ public class VehicleReplacementService {
             throw new BusinessRuleException(
                     "Completed or cancelled lessons cannot undergo vehicle replacement."
             );
+        }
+    }
+
+    private void recordLessonHistory(
+            Lesson lesson,
+            LessonHistoryEventType eventType,
+            Long oldVehicleId,
+            Long newVehicleId,
+            String reason,
+            Long changedByUserId
+    ) {
+        LessonStatusHistory entry = new LessonStatusHistory();
+        entry.setLesson(lesson);
+        entry.setEventType(eventType);
+        entry.setOldLessonDate(lesson.getLessonDate());
+        entry.setOldStartTime(lesson.getStartTime());
+        entry.setOldEndTime(lesson.getEndTime());
+        entry.setOldInstructorId(lesson.getInstructor().getId());
+        entry.setOldVehicleId(oldVehicleId);
+        entry.setNewLessonDate(lesson.getLessonDate());
+        entry.setNewStartTime(lesson.getStartTime());
+        entry.setNewEndTime(lesson.getEndTime());
+        entry.setNewInstructorId(lesson.getInstructor().getId());
+        entry.setNewVehicleId(newVehicleId);
+        entry.setReason(reason);
+        entry.setChangedByUserId(changedByUserId);
+        lessonStatusHistoryRepository.save(entry);
+    }
+
+    private void resolvePendingRecoveryItems(
+            Long lessonId,
+            BreakdownRecoveryStatus targetStatus,
+            Long actorUserId,
+            String notes
+    ) {
+        List<BreakdownAffectedLesson> pendingItems = affectedLessonRepository
+                .findByLessonIdAndRecoveryStatus(lessonId, BreakdownRecoveryStatus.PENDING);
+        Instant now = Instant.now();
+        for (BreakdownAffectedLesson item : pendingItems) {
+            item.setRecoveryStatus(targetStatus);
+            item.setResolvedByUserId(actorUserId);
+            item.setResolvedAt(now);
+            item.setNotes(notes);
+            affectedLessonRepository.save(item);
         }
     }
 }

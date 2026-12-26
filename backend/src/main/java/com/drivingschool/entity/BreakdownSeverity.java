@@ -6,5 +6,6 @@ package com.drivingschool.entity;
 public enum BreakdownSeverity {
     LOW,
     MEDIUM,
-    HIGH
+    HIGH,
+    CRITICAL
 }

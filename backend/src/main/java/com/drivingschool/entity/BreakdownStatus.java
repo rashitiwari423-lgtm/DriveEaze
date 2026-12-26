@@ -5,5 +5,9 @@ package com.drivingschool.entity;
  */
 public enum BreakdownStatus {
     OPEN,
-    RESOLVED
+    REPORTED,
+    UNDER_REVIEW,
+    REPAIR_IN_PROGRESS,
+    RESOLVED,
+    CLOSED
 }

@@ -5,6 +5,8 @@ import com.drivingschool.dto.BreakdownReportResponse;
 import com.drivingschool.dto.BreakdownResponse;
 import com.drivingschool.dto.ReportBreakdownRequest;
 import com.drivingschool.entity.AuditAction;
+import com.drivingschool.entity.BreakdownAffectedLesson;
+import com.drivingschool.entity.BreakdownRecoveryStatus;
 import com.drivingschool.entity.BreakdownStatus;
 import com.drivingschool.entity.Lesson;
 import com.drivingschool.entity.Role;
@@ -17,6 +19,7 @@ import com.drivingschool.exception.DuplicateRecordException;
 import com.drivingschool.exception.ForbiddenOperationException;
 import com.drivingschool.exception.ResourceNotFoundException;
 import com.drivingschool.mapper.BreakdownMapper;
+import com.drivingschool.repository.BreakdownAffectedLessonRepository;
 import com.drivingschool.repository.LessonRepository;
 import com.drivingschool.repository.UserRepository;
 import com.drivingschool.repository.VehicleBreakdownRepository;
@@ -24,6 +27,7 @@ import com.drivingschool.repository.VehicleMaintenanceRepository;
 import com.drivingschool.repository.VehicleRepository;
 import com.drivingschool.security.CustomUserDetails;
 import com.drivingschool.util.SchedulingRules;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -40,28 +44,37 @@ public class VehicleBreakdownService {
 
     private final VehicleRepository vehicleRepository;
     private final VehicleBreakdownRepository breakdownRepository;
+    private final BreakdownAffectedLessonRepository affectedLessonRepository;
     private final VehicleMaintenanceRepository maintenanceRepository;
     private final LessonRepository lessonRepository;
     private final UserRepository userRepository;
+    private final NumberSequenceService numberSequenceService;
     private final AuditLogService auditLogService;
     private final BreakdownMapper breakdownMapper;
+    private final Clock schoolClock;
 
     public VehicleBreakdownService(
             VehicleRepository vehicleRepository,
             VehicleBreakdownRepository breakdownRepository,
+            BreakdownAffectedLessonRepository affectedLessonRepository,
             VehicleMaintenanceRepository maintenanceRepository,
             LessonRepository lessonRepository,
             UserRepository userRepository,
+            NumberSequenceService numberSequenceService,
             AuditLogService auditLogService,
-            BreakdownMapper breakdownMapper
+            BreakdownMapper breakdownMapper,
+            Clock schoolClock
     ) {
         this.vehicleRepository = vehicleRepository;
         this.breakdownRepository = breakdownRepository;
+        this.affectedLessonRepository = affectedLessonRepository;
         this.maintenanceRepository = maintenanceRepository;
         this.lessonRepository = lessonRepository;
         this.userRepository = userRepository;
+        this.numberSequenceService = numberSequenceService;
         this.auditLogService = auditLogService;
         this.breakdownMapper = breakdownMapper;
+        this.schoolClock = schoolClock;
     }
 
     @Transactional
@@ -70,8 +83,8 @@ public class VehicleBreakdownService {
             ReportBreakdownRequest request,
             CustomUserDetails actor
     ) {
-        LocalDate today = LocalDate.now();
-        LocalTime nowTime = LocalTime.now();
+        LocalDate today = LocalDate.now(schoolClock);
+        LocalTime nowTime = LocalTime.now(schoolClock);
 
         if (actor.getRole() == Role.INSTRUCTOR) {
             boolean assignedToUpcomingLesson = lessonRepository.existsUpcomingLessonForVehicleAndInstructorUser(
@@ -104,19 +117,42 @@ public class VehicleBreakdownService {
                 .orElseThrow(() -> new ResourceNotFoundException("Reporting user not found."));
 
         VehicleBreakdown breakdown = new VehicleBreakdown();
+        breakdown.setBreakdownNumber(numberSequenceService.nextNumber(NumberSequenceService.PREFIX_BREAKDOWN));
         breakdown.setVehicle(vehicle);
         breakdown.setReportedBy(reporter);
-        breakdown.setReportedAt(Instant.now());
+        breakdown.setReportedAt(Instant.now(schoolClock));
         breakdown.setReason(request.reason().trim());
         breakdown.setSeverity(request.severity());
         breakdown.setStatus(BreakdownStatus.OPEN);
+        breakdown.setPreviousVehicleStatus(vehicle.getStatus());
 
         VehicleBreakdown savedBreakdown = breakdownRepository.save(breakdown);
 
         vehicle.setStatus(VehicleStatus.BREAKDOWN);
         vehicleRepository.save(vehicle);
 
-        List<AffectedLessonResponse> affectedLessons = findUpcomingAffectedLessons(vehicleId, today, nowTime);
+        List<Lesson> upcomingLessons = lessonRepository.findUpcomingAffectedLessonsForVehicle(
+                vehicleId,
+                today,
+                nowTime,
+                SchedulingRules.OCCUPYING_LESSON_STATUSES
+        );
+        for (Lesson lesson : upcomingLessons) {
+            if (!affectedLessonRepository.existsByBreakdownIdAndLessonId(savedBreakdown.getId(), lesson.getId())) {
+                BreakdownAffectedLesson snapshot = new BreakdownAffectedLesson();
+                snapshot.setBreakdown(savedBreakdown);
+                snapshot.setLesson(lesson);
+                snapshot.setRecoveryStatus(BreakdownRecoveryStatus.PENDING);
+                boolean inProgressByClock = lesson.getLessonDate().equals(today)
+                        && !lesson.getStartTime().isAfter(nowTime)
+                        && lesson.getEndTime().isAfter(nowTime);
+                snapshot.setInterruptedByClock(inProgressByClock);
+                affectedLessonRepository.save(snapshot);
+            }
+        }
+        List<AffectedLessonResponse> affectedLessons = upcomingLessons.stream()
+                .map(breakdownMapper::toAffectedLessonResponse)
+                .toList();
 
         auditLogService.recordAction(
                 actor,
@@ -143,7 +179,7 @@ public class VehicleBreakdownService {
         if (!vehicleRepository.existsById(vehicleId)) {
             throw new ResourceNotFoundException("Vehicle not found with id: " + vehicleId);
         }
-        return findUpcomingAffectedLessons(vehicleId, LocalDate.now(), LocalTime.now());
+        return findUpcomingAffectedLessons(vehicleId, LocalDate.now(schoolClock), LocalTime.now(schoolClock));
     }
 
     @Transactional(readOnly = true)
@@ -179,12 +215,13 @@ public class VehicleBreakdownService {
                 .orElseThrow(() -> new ResourceNotFoundException("Resolving user not found."));
 
         breakdown.setStatus(BreakdownStatus.RESOLVED);
-        breakdown.setResolvedAt(Instant.now());
+        breakdown.setResolvedAt(Instant.now(schoolClock));
         breakdown.setResolvedBy(resolver);
         VehicleBreakdown savedBreakdown = breakdownRepository.save(breakdown);
 
         // Restore AVAILABLE only if no other active unavailability condition exists
-        LocalDateTime now = LocalDateTime.now();
+        LocalDate today = LocalDate.now(schoolClock);
+        LocalDateTime now = LocalDateTime.now(schoolClock);
         boolean hasMaintenanceNow = maintenanceRepository.existsOverlappingMaintenance(
                 vehicleId,
                 now,
@@ -192,7 +229,7 @@ public class VehicleBreakdownService {
                 SchedulingRules.BLOCKING_MAINTENANCE_STATUSES
         );
 
-        if (!vehicle.isActive()) {
+        if (!vehicle.isActive() || vehicle.hasExpiredDocumentOn(today)) {
             vehicle.setStatus(VehicleStatus.INACTIVE);
         } else if (breakdownRepository.existsByVehicleIdAndStatus(vehicleId, BreakdownStatus.OPEN)) {
             vehicle.setStatus(VehicleStatus.BREAKDOWN);

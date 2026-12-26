@@ -18,6 +18,7 @@ public class NumberSequenceService {
     public static final String PREFIX_LEARNER = "LRN";
     public static final String PREFIX_ENROLLMENT = "ENR";
     public static final String PREFIX_LESSON = "LSN";
+    public static final String PREFIX_BREAKDOWN = "BRK";
 
     private final NumberSequenceRepository sequenceRepository;
 
