@@ -139,8 +139,18 @@ import {
   resolveSharePermissions,
 } from '../utils/phase11';
 import { generatePhase12ChatReply } from '../services/chatbotService';
+import { AUTH_TOKEN_KEY, USE_LIVE_API, authApi } from '../services/api';
 
 const STORAGE_KEY = 'driveeaze_state_v7';
+const VALID_ROLES: UserRole[] = ['owner', 'staff', 'instructor', 'learner'];
+
+function sanitizeRole(role: unknown): UserRole {
+  if (typeof role === 'string') {
+    const lower = role.toLowerCase() as UserRole;
+    if (VALID_ROLES.includes(lower)) return lower;
+  }
+  return 'owner';
+}
 
 interface ToastMessage {
   id: string;
@@ -152,6 +162,7 @@ interface ToastMessage {
 interface PersistedState {
   isAuthenticated: boolean;
   role: UserRole;
+  authenticatedProfile?: UserProfile | null;
   courses: Course[];
   vehicles: Vehicle[];
   instructors: Instructor[];
@@ -182,7 +193,8 @@ function loadInitialState(): PersistedState {
       if (parsed.learners && parsed.bookings && parsed.vehicles) {
         return {
           isAuthenticated: parsed.isAuthenticated ?? false,
-          role: parsed.role ?? 'owner',
+          role: sanitizeRole(parsed.role),
+          authenticatedProfile: parsed.authenticatedProfile ?? null,
           courses: (parsed.courses ?? INITIAL_COURSES).map((c) => ({
             ...c,
             pricingType: c.pricingType ?? 'Package',
@@ -262,6 +274,7 @@ function loadInitialState(): PersistedState {
   return {
     isAuthenticated: false,
     role: 'owner',
+    authenticatedProfile: null,
     courses: INITIAL_COURSES,
     vehicles: INITIAL_VEHICLES,
     instructors: INITIAL_INSTRUCTORS,
@@ -293,7 +306,7 @@ interface AppContextValue extends PersistedState {
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
   setRole: (role: UserRole) => void;
-  login: (role: UserRole) => void;
+  login: (role: UserRole, profileOverride?: UserProfile) => void;
   logout: () => void;
   resetDemoData: () => void;
 
@@ -663,7 +676,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [state]);
 
-  const currentUser = useMemo(() => ROLE_USERS[state.role], [state.role]);
+  const currentUser = useMemo(
+    () => state.authenticatedProfile ?? ROLE_USERS[state.role] ?? ROLE_USERS.owner,
+    [state.authenticatedProfile, state.role],
+  );
 
   const pushToast = (toast: Omit<ToastMessage, 'id'>) => {
     const id = `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -695,7 +711,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ];
 
   const setRole = (role: UserRole) => {
-    setState((prev) => ({ ...prev, role }));
+    setState((prev) => ({ ...prev, role, authenticatedProfile: null }));
     pushToast({
       title: `Switched to ${ROLE_USERS[role].roleLabel}`,
       description: `Viewing DriveEaze as ${ROLE_USERS[role].name}.`,
@@ -703,17 +719,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const login = (role: UserRole) => {
-    setState((prev) => ({ ...prev, isAuthenticated: true, role }));
+  const login = (role: UserRole, profileOverride?: UserProfile) => {
+    const activeUser = profileOverride ?? ROLE_USERS[role] ?? ROLE_USERS.owner;
+    setState((prev) => ({
+      ...prev,
+      isAuthenticated: true,
+      role,
+      authenticatedProfile: profileOverride ?? null,
+    }));
     pushToast({
-      title: `Welcome back, ${ROLE_USERS[role].name.split(' ')[0]}!`,
-      description: `Signed in as ${ROLE_USERS[role].roleLabel}.`,
+      title: `Welcome back, ${activeUser.name.split(' ')[0]}!`,
+      description: `Signed in as ${activeUser.roleLabel}.`,
       tone: 'success',
     });
   };
 
   const logout = () => {
-    setState((prev) => ({ ...prev, isAuthenticated: false }));
+    if (USE_LIVE_API) {
+      authApi.logout().catch(() => {
+        // Proceed with clearing local session even if server call fails
+      });
+    } else {
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+    }
+    setState((prev) => ({ ...prev, isAuthenticated: false, authenticatedProfile: null }));
   };
 
   const resetDemoData = () => {

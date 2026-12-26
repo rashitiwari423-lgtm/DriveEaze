@@ -132,12 +132,61 @@ const AppRoutes: React.FC = () => (
   </Routes>
 );
 
+class AppErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { error: Error | null }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-[#23182F] p-6 text-white">
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#2B1D3B] p-6 shadow-2xl space-y-4">
+            <h1 className="font-display text-xl font-bold text-[#E8B94F]">
+              DriveEaze Workspace Recovery
+            </h1>
+            <p className="text-xs leading-relaxed text-white/80">
+              A rendering error occurred ({this.state.error.message}). Resetting cached workspace state usually resolves stale browser data.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  localStorage.removeItem('driveeaze_state_v7');
+                  localStorage.removeItem('driveeaze_auth_token');
+                } catch {
+                  // ignore storage errors
+                }
+                window.location.reload();
+              }}
+              className="inline-flex h-10 items-center justify-center rounded-lg bg-[#E8B94F] px-4 text-xs font-semibold text-[#23182F] hover:bg-[#f0c667] cursor-pointer"
+            >
+              Reset Local State &amp; Reload
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <AppProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
-    </AppProvider>
+    <AppErrorBoundary>
+      <AppProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </AppProvider>
+    </AppErrorBoundary>
   );
 }

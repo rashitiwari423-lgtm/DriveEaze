@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { USE_LIVE_API, authApi } from '../../services/api';
 import type { UserRole } from '../../types';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { Button, InputField } from '../../components/common/UI';
@@ -88,18 +89,38 @@ export const LoginPage: React.FC<{ initialRole?: UserRole }> = ({ initialRole })
   const { login, isAuthenticated, role: activeRole } = useApp();
   const navigate = useNavigate();
   const [role, setRole] = useState<UserRole>(initialRole ?? 'owner');
-  const [email, setEmail] = useState(ROLE_EMAILS[initialRole ?? 'owner']);
-  const [password, setPassword] = useState('••••••••••••');
+  const [email, setEmail] = useState(USE_LIVE_API ? '' : ROLE_EMAILS[initialRole ?? 'owner']);
+  const [password, setPassword] = useState(USE_LIVE_API ? '' : '••••••••••••');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialRole) {
       setRole(initialRole);
-      setEmail(ROLE_EMAILS[initialRole]);
+      if (!USE_LIVE_API) {
+        setEmail(ROLE_EMAILS[initialRole]);
+      }
     }
   }, [initialRole]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg(null);
+
+    if (USE_LIVE_API) {
+      setSubmitting(true);
+      try {
+        const { profile } = await authApi.login(email.trim(), password);
+        login(profile.role, profile);
+        navigate('/dashboard');
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Unable to sign in. Please verify your credentials.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     login(role);
     navigate('/');
   };
@@ -162,14 +183,22 @@ export const LoginPage: React.FC<{ initialRole?: UserRole }> = ({ initialRole })
         <InputField label="Password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
 
         <div className="flex items-center justify-between text-xs">
-          <span className="text-[#77717B]">Demo frontend sign-in mode</span>
+          <span className="text-[#77717B]">
+            {USE_LIVE_API ? 'Connected to DriveEaze backend API' : 'Demo frontend sign-in mode'}
+          </span>
           <Link to="/forgot-password" className="font-semibold text-[#49365F] hover:underline">
             Forgot password?
           </Link>
         </div>
 
-        <Button type="submit" variant="primary" className="w-full h-11">
-          Continue to Dashboard <ArrowRight className="h-4 w-4" />
+        {errorMsg && (
+          <div className="rounded-xl border border-[#F3B8B4] bg-[#FDECEC] px-3 py-2 text-xs font-medium text-[#A32924]">
+            {errorMsg}
+          </div>
+        )}
+
+        <Button type="submit" variant="primary" className="w-full h-11" disabled={submitting}>
+          {submitting ? 'Signing in...' : 'Continue to Dashboard'} <ArrowRight className="h-4 w-4" />
         </Button>
 
         <p className="text-center text-[11px] text-[#77717B]">
