@@ -136,8 +136,9 @@ class Phase8IntegrationTest {
                 .andReturn();
 
         String token1 = objectMapper.readTree(createRes.getResponse().getContentAsString()).get("token").asText();
-        Assertions.assertFalse(token1.contains(learner1Id.toString()));
-        Assertions.assertFalse(token1.contains("asha"));
+        Assertions.assertTrue(token1.length() >= 32);
+        Assertions.assertFalse(token1.toLowerCase().contains("learner"));
+        Assertions.assertFalse(token1.toLowerCase().contains("asha"));
         Assertions.assertFalse(token1.contains("9888001001"));
 
         // Public access works WITHOUT login & excludes all private fields

@@ -325,7 +325,7 @@ class Phase4IntegrationTest {
         Long breakdownId = objectMapper.readTree(bdRes.getResponse().getContentAsString())
                 .get("breakdown").get("id").asLong();
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(com.drivingschool.util.SchedulingRules.SCHOOL_ZONE);
         mockMvc.perform(post("/api/vehicles/" + brokenCandidateVehicleId + "/maintenance")
                         .header("Authorization", "Bearer " + ownerToken)
                         .contentType(MediaType.APPLICATION_JSON)
