@@ -1,4 +1,37 @@
-# Driveeaze — Driving School Management System
+# DriveEaze — Driving School Management System
+
+A full-stack driving school management platform designed to manage enquiries, learner enrollments, scheduling, instructor/vehicle operations, progress tracking, licence deadlines, payments, anomaly alerts, and reporting.
+
+- **Current Phase:** Phase 1 — Authentication & Role Management (`OWNER`, `STAFF`, `INSTRUCTOR`, `LEARNER`)
+- **Tech Stack:** React + Vite (Frontend) · Java 21 + Spring Boot + Spring Security + JWT + Flyway (Backend) · MySQL (Database)
+- **Docs:** [docs/architecture/PHASE_1.md](docs/architecture/PHASE_1.md) · [docs/api/AUTHENTICATION.md](docs/api/AUTHENTICATION.md) · [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md)
+
+## Quick Start
+
+1. **MySQL Setup**: Ensure MySQL is running locally and create the database:
+   ```sql
+   CREATE DATABASE IF NOT EXISTS driveeaze;
+   ```
+   Copy `.env.example` to `.env` in the root folder and set `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `JWT_SECRET` (at least 32 characters).
+
+2. **Run Backend**:
+   ```bash
+   cd backend
+   mvn spring-boot:run
+   ```
+   Flyway automatically creates the `users` table on startup. Verify health at `http://localhost:8080/api/health`.
+
+3. **Run Frontend**:
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+   Open `http://localhost:5173/login`.
+
+---
+
+## Product Requirements & Functional Specification
 
 > Project requirements, functional specification and developer implementation guide
 
