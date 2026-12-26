@@ -545,3 +545,81 @@ These defaults are design recommendations, not unverified client requirements:
 
 ---
 **Project principle:** One learner journey, one trusted operational history, consistent credits and accounts, and simple tools that help the staff and learner take the next correct action.
+
+---
+
+## 18. Local Development Setup (Phase 0 Baseline)
+
+This repository implements DriveEaze using the project structure defined in [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md):
+- **Frontend:** React + Vite (`frontend/`)
+- **Backend:** Java 17+ / Spring Boot 4.1.1 + Maven (`backend/`)
+- **Database:** MySQL (`database/`)
+
+### Prerequisites
+
+- **Java:** JDK 17 or newer (tested with OpenJDK 27 targeting Java 17)
+- **Maven:** 3.9+
+- **Node.js & npm:** Node 20+ and npm 10+ (tested with Node `v24.11.1` / npm `11.6.2`)
+- **MySQL:** MySQL 8.0+ / 9.x running on `localhost:3306`
+
+### 1. Environment Configuration
+
+Copy the template environment file at the repository root and fill in your local values (never commit `.env`):
+
+```bash
+cp .env.example .env
+```
+
+Key variables in `.env`:
+- `VITE_API_BASE_URL` — Backend URL consumed by Vite (default: `http://localhost:8080`)
+- `SERVER_PORT` — Backend HTTP port (default: `8080`; change both `SERVER_PORT` and `VITE_API_BASE_URL` if port `8080` is already in use)
+- `CORS_ALLOWED_ORIGINS` — Comma-separated allowed frontend origins (default: `http://localhost:5173`)
+- `DATABASE_URL` — MySQL JDBC URL (default uses `createDatabaseIfNotExist=true` for `driveeaze_db`)
+- `DATABASE_USERNAME` / `DATABASE_PASSWORD` — Local MySQL credentials
+- `JWT_SECRET` — Local secret placeholder for Phase 1+ authentication
+
+### 2. Backend Setup & Run (`backend/`)
+
+```bash
+cd backend
+mvn test
+mvn spring-boot:run
+```
+
+Verify the health-check endpoint:
+
+```bash
+curl http://localhost:8080/api/health
+```
+
+Expected response (`200 OK`):
+
+```json
+{
+  "status": "UP",
+  "application": "DriveEaze",
+  "database": "UP",
+  "timestamp": "..."
+}
+```
+
+### 3. Frontend Setup & Run (`frontend/`)
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173/` in your browser to view the Phase 0 integration status check.
+
+For production bundle verification:
+
+```bash
+cd frontend
+npm run build
+```
+
+### 4. Phase 0 Test Report
+
+See [docs/testing/phase-0-test-report.md](docs/testing/phase-0-test-report.md) for executed tests, discovered environment issues, and fixes applied.
