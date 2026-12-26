@@ -16,9 +16,9 @@ Unlike the initial prompt assumption, the repository already contains **backend 
 
 | ID | Severity | Finding | Owner |
 |---|---|---|---|
-| **SEC-1** | **S1** | `frontend/src/services/api/httpClient.ts` silently falls back to mock data on HTTP errors; `AuthContext.tsx` can set demo `OWNER` session locally without backend. | M1 |
+| **SEC-1** | **S1** | ~~`httpClient.ts` silently falls back to mock data on HTTP errors; `AuthContext.tsx` can set demo `OWNER` session locally without backend.~~ **FIXED (live mode):** When `VITE_ENABLE_LIVE_API=true`, errors propagate cleanly, initial user is `null`, and `switchRole()` cannot mint demo tokens. | M1 |
 | **SEC-2** | **S1** | JWT stored in `localStorage` (`24h` TTL) with no refresh-token rotation or server-side logout revocation. | M1 / M2 / M3 |
-| **API-1** | **S2** | Frontend calls `/auth/forgot-password`, `/auth/reset-password`, `/notifications`, `/freeze-requests`, `/progress-shares`, `/logbook` — verify/align exact paths against backend controllers. | M1 / M2 |
+| **API-1** | **S2** | `notificationsApi.list()` fixed (`/notifications` → `/notifications/me`). Remaining contract checks: `/auth/forgot-password`, `/auth/reset-password`, `/freeze-requests`, `/progress-shares`, `/logbook`. | M1 / M2 |
 | **SEC-3** | **S2** | ~~Account lockout not wired in `AuthService`.~~ **FIXED:** Mapped columns on `User`, enforced in `CustomUserDetails.isAccountNonLocked()`, updated in `AuthService.login()` (`noRollbackFor = BadCredentialsException.class`). | M2 / M3 |
 | **SEC-4** | **S2** | No rate limiting on `/api/auth/login` (recommend reverse-proxy / Cloudflare rate limiting). | M2 / DevOps |
 | **SEC-5** | **S2** | ~~`GlobalExceptionHandler` returned different message for `DisabledException`.~~ **FIXED:** Unified `"Invalid email or password"` message. | M2 |

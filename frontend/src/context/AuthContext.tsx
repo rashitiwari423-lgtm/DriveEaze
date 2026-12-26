@@ -16,6 +16,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 const STORAGE_USER_KEY = 'firstgear_auth_user';
 const STORAGE_TOKEN_KEY = 'firstgear_auth_token';
+const USE_LIVE_API = import.meta.env.VITE_ENABLE_LIVE_API === 'true';
 
 export function getHomeRouteForRole(role: UserRole): string {
   switch (role) {
@@ -38,7 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore storage errors
     }
-    return DEMO_USERS.OWNER;
+    return USE_LIVE_API ? null : DEMO_USERS.OWNER;
   });
   const [isLoading, setIsLoading] = useState(false);
 
@@ -63,12 +64,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const switchRole = useCallback((role: UserRole) => {
+    if (USE_LIVE_API) {
+      return;
+    }
     const nextUser = DEMO_USERS[role];
     localStorage.setItem(STORAGE_TOKEN_KEY, `fg-demo-${role.toLowerCase()}-token`);
     setUser(nextUser);
   }, []);
 
   const logout = useCallback(() => {
+    if (USE_LIVE_API) {
+      authApi.logout().catch(() => {
+        // Proceed with clearing local session even if server call fails
+      });
+    }
     localStorage.removeItem(STORAGE_TOKEN_KEY);
     localStorage.removeItem(STORAGE_USER_KEY);
     setUser(null);

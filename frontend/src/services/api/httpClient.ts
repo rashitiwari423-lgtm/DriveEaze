@@ -39,8 +39,9 @@ export function normalizeApiError(error: unknown): ApiError {
 }
 
 /**
- * Attempts live Spring Boot REST request when `VITE_ENABLE_LIVE_API === 'true'`,
- * otherwise serves clean deterministic mock state so UI remains fast and interactive offline.
+ * Attempts live Spring Boot REST request when `VITE_ENABLE_LIVE_API === 'true'`.
+ * In live mode, API errors are propagated instead of silently falling back to mock data.
+ * Mock state is used ONLY when live API mode is explicitly disabled for offline UI preview.
  */
 export async function requestWithFallback<T>(
   config: AxiosRequestConfig,
@@ -50,10 +51,6 @@ export async function requestWithFallback<T>(
   if (!useLiveApi) {
     return mockResolver();
   }
-  try {
-    const response = await httpClient.request<T>(config);
-    return response.data;
-  } catch {
-    return mockResolver();
-  }
+  const response = await httpClient.request<T>(config);
+  return response.data;
 }

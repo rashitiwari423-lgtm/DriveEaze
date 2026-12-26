@@ -261,5 +261,5 @@ export const logbookApi = {
 
 export const notificationsApi = {
   list: () =>
-    requestWithFallback<NotificationItem[]>({ url: '/notifications', method: 'GET' }, () => INITIAL_NOTIFICATIONS),
+    requestWithFallback<NotificationItem[]>({ url: '/notifications/me', method: 'GET' }, () => INITIAL_NOTIFICATIONS),
 };
