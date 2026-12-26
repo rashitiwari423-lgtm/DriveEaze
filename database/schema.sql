@@ -427,3 +427,53 @@ CREATE TABLE IF NOT EXISTS course_freezes (
     INDEX idx_cf_enrollment_status (enrollment_id, status)
 );
 
+CREATE TABLE IF NOT EXISTS progress_share_links (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    learner_id BIGINT NOT NULL,
+    token VARCHAR(120) NOT NULL,
+    active BIT(1) NOT NULL DEFAULT b'1',
+    expires_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    revoked_at TIMESTAMP NULL,
+    view_count INT NOT NULL DEFAULT 0,
+    CONSTRAINT uk_psl_token UNIQUE (token),
+    CONSTRAINT fk_psl_learner FOREIGN KEY (learner_id) REFERENCES learners (id),
+    INDEX idx_psl_learner_active (learner_id, active)
+);
+
+CREATE TABLE IF NOT EXISTS fraud_alerts (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    learner_id BIGINT NULL,
+    lesson_id BIGINT NULL,
+    alert_date DATE NULL,
+    type VARCHAR(40) NOT NULL,
+    message VARCHAR(500) NOT NULL,
+    severity VARCHAR(20) NOT NULL,
+    status VARCHAR(20) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_at TIMESTAMP NULL,
+    resolved_by_user_id BIGINT NULL,
+    CONSTRAINT fk_fa_learner FOREIGN KEY (learner_id) REFERENCES learners (id),
+    CONSTRAINT fk_fa_lesson FOREIGN KEY (lesson_id) REFERENCES lessons (id),
+    CONSTRAINT fk_fa_resolved_by FOREIGN KEY (resolved_by_user_id) REFERENCES users (id),
+    CONSTRAINT chk_fa_type CHECK (type IN ('TOO_MANY_LESSONS', 'OVERLAPPING_LESSONS', 'MISSING_PROGRESS', 'SUSPICIOUS_MODIFICATION')),
+    CONSTRAINT chk_fa_severity CHECK (severity IN ('LOW', 'MEDIUM', 'HIGH')),
+    CONSTRAINT chk_fa_status CHECK (status IN ('OPEN', 'REVIEWED', 'RESOLVED', 'DISMISSED')),
+    INDEX idx_fa_status (status),
+    INDEX idx_fa_learner_type_date (learner_id, type, alert_date, status),
+    INDEX idx_fa_lesson_type (lesson_id, type, status)
+);
+
+CREATE TABLE IF NOT EXISTS expenses (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    category VARCHAR(20) NOT NULL,
+    amount DECIMAL(10, 2) NOT NULL,
+    description VARCHAR(255) NOT NULL,
+    expense_date DATE NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_expenses_category CHECK (category IN ('FUEL', 'MAINTENANCE', 'INSTRUCTOR', 'OTHER')),
+    CONSTRAINT chk_expenses_amount CHECK (amount > 0),
+    INDEX idx_expenses_date (expense_date),
+    INDEX idx_expenses_category (category)
+);
+
