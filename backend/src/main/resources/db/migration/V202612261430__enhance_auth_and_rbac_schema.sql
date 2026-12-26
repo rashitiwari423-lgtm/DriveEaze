@@ -41,7 +41,7 @@ CREATE INDEX idx_user_roles_role_id ON user_roles (role_id);
 INSERT IGNORE INTO user_roles (user_id, role_id)
 SELECT u.id, r.id
 FROM users u
-JOIN roles r ON r.role_name = u.role;
+JOIN roles r ON r.role_name = (u.role COLLATE utf8mb4_unicode_ci);
 
 -- 3. Enhance users table with lifecycle, lockout, and password hygiene fields
 ALTER TABLE users
