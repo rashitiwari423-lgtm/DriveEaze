@@ -114,6 +114,7 @@
 ---
 
 ## 6. Pending Team Handoffs (Optional Follow-ups)
-- **M2:** Expose `lessonNumber` and `cancelReason` in `LessonResponse`/controller; add `GET /api/schedules/daily` and `/weekly`; add machine-readable `errorCode` in `ApiErrorResponse`; wire `NumberSequenceService` into `EnquiryService`/`LearnerService`/`EnrollmentService` and `course_code` into `CourseService`; migrate `AuthService` to use `refresh_tokens`, `account_status`, and `user_roles` if full RBAC upgrade is desired.
-- **M4:** Run `docs/testing/phase-3-qa-checklist.md` and `mvn test -Dtest=AuthIntegrationTest,Phase2IntegrationTest,Phase3IntegrationTest,Phase3ConcurrencyAndHistoryTest` against an **isolated MySQL 8 test DB**.
-- **Infra:** Start local MySQL 8 using `docker compose up -d mysql` once Docker is installed (see `docs/database/database-setup.md`).
+- **M1:** Remove silent mock-data fallback in `httpClient.ts` & demo `OWNER` auth in `AuthContext.tsx` (`SEC-1`); align API URLs (`API-1`); move refresh token off `localStorage` once M2 exposes refresh cookies (`SEC-2`).
+- **M2:** Wire account lockout (`SEC-3`), unify login failure message (`SEC-5`), add JWT `iss` claim (`SEC-6`), add reverse-proxy rate limiting (`SEC-4`), and complete optional Phase 3/4 DTO/endpoint extensions.
+- **M4:** Check GitHub Actions CI run (`.github/workflows/ci.yml`) and run `docs/database/phase-6-integrity-checks.sql` + QA checklists on an **isolated MySQL 8 test DB**.
+- **Infra:** Start local MySQL 8 using `docker compose up -d mysql` once Docker is installed (see `docs/database/database-setup.md`). Backend container image available at `backend/Dockerfile`, production profile at `application-prod.properties`.
