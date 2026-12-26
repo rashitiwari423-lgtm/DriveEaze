@@ -335,7 +335,7 @@ const sampleInstructor: Instructor = {
   id: 'i-test',
   instructorCode: 'INS-1004',
   name: 'Test Coach',
-  email: 'coach@firstgear.edu',
+  email: 'coach@driveeaze.edu',
   phone: '+91 98765 43210',
   experienceYears: 6,
   rating: 4.8,

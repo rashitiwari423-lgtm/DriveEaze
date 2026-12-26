@@ -79,7 +79,7 @@ export const PortalsPage: React.FC = () => {
           <div className="max-w-2xl space-y-3">
             <BlurReveal immediate y={8}>
               <p className="text-xs font-semibold tracking-wide text-[#E8B94F]">
-                FirstGear Portal Directory
+                DriveEaze Portal Directory
               </p>
             </BlurReveal>
             <SplitHeadline
@@ -92,7 +92,7 @@ export const PortalsPage: React.FC = () => {
             />
             <BlurReveal immediate delay={0.22}>
               <p className="text-sm sm:text-base leading-relaxed text-white/78">
-                Select your assigned role to continue directly to the matching FirstGear sign-in page.
+                Select your assigned role to continue directly to the matching DriveEaze sign-in page.
               </p>
             </BlurReveal>
           </div>
@@ -159,7 +159,7 @@ export const PortalsPage: React.FC = () => {
             to="/#contact"
             className="inline-flex h-10 items-center justify-center rounded-full bg-[#E8B94F] px-5 text-xs font-semibold text-[#29242F] whitespace-nowrap shrink-0 hover:bg-[#DDA938] transition-colors"
           >
-            Enquire About FirstGear
+            Enquire About DriveEaze
           </Link>
         </div>
       </section>

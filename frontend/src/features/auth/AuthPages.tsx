@@ -10,9 +10,9 @@ import { CRAFT_EASE } from '../../components/motion/CraftPrimitives';
 import portalRoadImg from '../../assets/images/portal_driving_road_1798315162817.jpg';
 
 const ROLE_EMAILS: Record<UserRole, string> = {
-  owner: 'alex.morgan@firstgear.edu',
-  staff: 'maya.patel@firstgear.edu',
-  instructor: 'sarah.j@firstgear.edu',
+  owner: 'alex.morgan@driveeaze.edu',
+  staff: 'maya.patel@driveeaze.edu',
+  instructor: 'sarah.j@driveeaze.edu',
   learner: 'emily.white@mail.com',
 };
 
@@ -38,7 +38,7 @@ const AuthLayout: React.FC<{ title: string; subtitle: string; children: React.Re
         All Portals
       </Link>
       <Link to="/" className="font-medium hover:text-white transition-colors">
-        Back to FirstGear website
+        Back to DriveEaze website
       </Link>
     </div>
 
@@ -57,7 +57,7 @@ const AuthLayout: React.FC<{ title: string; subtitle: string; children: React.Re
           className="absolute inset-0 h-full w-full object-cover opacity-30"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#23182F] via-[#2B1D3B]/70 to-[#23182F]/80" />
-        <Link to="/" className="relative z-10 w-fit" aria-label="FirstGear home">
+        <Link to="/" className="relative z-10 w-fit" aria-label="DriveEaze home">
           <BrandLogo />
         </Link>
         <div className="relative z-10 space-y-3">
@@ -65,14 +65,14 @@ const AuthLayout: React.FC<{ title: string; subtitle: string; children: React.Re
             Run every lesson, car, and learner with calm clarity.
           </h2>
           <p className="text-sm text-white/78 leading-relaxed">
-            FirstGear unifies scheduling, dual-control fleet dispatch, RTO readiness, digital logbooks, and fee collection inside one connected workspace.
+            DriveEaze unifies scheduling, dual-control fleet dispatch, RTO readiness, digital logbooks, and fee collection inside one connected workspace.
           </p>
         </div>
-        <p className="relative z-10 text-xs font-medium text-[#E8B94F]">FirstGear Driving School Platform</p>
+        <p className="relative z-10 text-xs font-medium text-[#E8B94F]">DriveEaze Driving School Platform</p>
       </div>
       <div className="flex flex-col justify-center p-7 sm:p-10">
         <div className="mb-6 md:hidden">
-          <Link to="/" className="w-fit inline-block" aria-label="FirstGear home">
+          <Link to="/" className="w-fit inline-block" aria-label="DriveEaze home">
             <BrandLogo darkText />
           </Link>
         </div>
@@ -106,7 +106,7 @@ export const LoginPage: React.FC<{ initialRole?: UserRole }> = ({ initialRole })
 
   return (
     <AuthLayout
-      title={initialRole ? ROLE_TITLES[initialRole] : 'Sign in to FirstGear'}
+      title={initialRole ? ROLE_TITLES[initialRole] : 'Sign in to DriveEaze'}
       subtitle={
         initialRole
           ? 'Sign in with your account credentials to continue to your workspace.'

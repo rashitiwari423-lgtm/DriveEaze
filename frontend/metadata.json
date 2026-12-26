@@ -1,5 +1,5 @@
 {
-  "name": "FirstGear Driving School",
+  "name": "DriveEaze",
   "description": "Complete SaaS Driving School Management Platform for scheduling, learners, fleet, logbooks, licensing, billing, and analytics.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

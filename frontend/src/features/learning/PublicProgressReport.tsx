@@ -85,7 +85,7 @@ export const PublicProgressReport: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#FAF7ED] px-4 py-8 sm:py-10">
       <div ref={rootRef} className="mx-auto max-w-4xl space-y-5">
-        {/* Standalone FirstGear Public Header (no admin sidebar or navigation) */}
+        {/* Standalone DriveEaze Public Header (no admin sidebar or navigation) */}
         <header
           data-fg-reveal
           className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EAE5DC] bg-white px-5 py-3.5 shadow-[0_2px_10px_rgba(41,36,47,0.03)]"
@@ -97,7 +97,7 @@ export const PublicProgressReport: React.FC = () => {
               to="/login"
               className="text-xs font-semibold text-[#49365F] hover:underline whitespace-nowrap"
             >
-              FirstGear Sign In
+              DriveEaze Sign In
             </Link>
           </div>
         </header>
@@ -337,7 +337,7 @@ export const PublicProgressReport: React.FC = () => {
               data-fg-reveal
               className="rounded-xl border border-[#EAE5DC] bg-white/80 px-4 py-3 text-center text-[11px] text-[#77717B]"
             >
-              Shared via FirstGear Driving School · Read-Only Snapshot · Payments, identity
+              Shared via DriveEaze Driving School · Read-Only Snapshot · Payments, identity
               documents, licence scans, private contact details, and internal administrative notes
               are excluded from this report.
             </footer>

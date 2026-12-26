@@ -140,7 +140,7 @@ import {
 } from '../utils/phase11';
 import { generatePhase12ChatReply } from '../services/chatbotService';
 
-const STORAGE_KEY = 'firstgear_state_v7';
+const STORAGE_KEY = 'driveeaze_state_v7';
 
 interface ToastMessage {
   id: string;
@@ -698,7 +698,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setState((prev) => ({ ...prev, role }));
     pushToast({
       title: `Switched to ${ROLE_USERS[role].roleLabel}`,
-      description: `Viewing FirstGear as ${ROLE_USERS[role].name}.`,
+      description: `Viewing DriveEaze as ${ROLE_USERS[role].name}.`,
       tone: 'info',
     });
   };

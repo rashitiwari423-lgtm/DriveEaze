@@ -5,7 +5,7 @@ gsap.registerPlugin(ScrollTrigger);
 gsap.config({ nullTargetWarn: false });
 
 /**
- * Unified FirstGear GSAP motion tokens.
+ * Unified DriveEaze GSAP motion tokens.
  * Tuned for calm, premium SaaS responsiveness: never abrupt, never sluggish.
  */
 export const FG_MOTION = {

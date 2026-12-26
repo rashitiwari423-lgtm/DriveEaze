@@ -17,7 +17,7 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('firstgear_auth_token');
+  const token = localStorage.getItem('driveeaze_auth_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -31,7 +31,7 @@ apiClient.interceptors.response.use(
     const message =
       error?.response?.data?.message ||
       error?.message ||
-      'Unable to reach FirstGear server.';
+      'Unable to reach DriveEaze server.';
     return Promise.reject(new Error(message));
   },
 );

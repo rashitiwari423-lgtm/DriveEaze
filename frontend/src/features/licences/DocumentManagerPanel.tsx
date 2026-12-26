@@ -150,7 +150,7 @@ export const DocumentManagerPanel: React.FC<DocumentManagerPanelProps> = ({
     }
     const blob = new Blob(
       [
-        `FirstGear Local Mock Document Record\nDocument: ${entry.doc.name}\nCategory: ${entry.doc.type}\nLearner: ${entry.learner.name}\nStatus: ${entry.doc.status}\nUploaded: ${entry.doc.uploadedAt}\nNote: This is a frontend placeholder record; no file is stored on a remote server.`,
+        `DriveEaze Local Mock Document Record\nDocument: ${entry.doc.name}\nCategory: ${entry.doc.type}\nLearner: ${entry.learner.name}\nStatus: ${entry.doc.status}\nUploaded: ${entry.doc.uploadedAt}\nNote: This is a frontend placeholder record; no file is stored on a remote server.`,
       ],
       { type: 'text/plain;charset=utf-8' },
     );

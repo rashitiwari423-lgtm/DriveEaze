@@ -229,7 +229,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
               {taxSettings.invoiceFooterNote}
             </p>
             <p className="mt-1">
-              Recorded manually inside FirstGear frontend demo state. Use your browser&apos;s Print dialog to save as PDF.
+              Recorded manually inside DriveEaze frontend demo state. Use your browser&apos;s Print dialog to save as PDF.
             </p>
           </div>
         </div>
