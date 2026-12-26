@@ -57,7 +57,11 @@ public class LearnerProgressService {
     public LearnerProgressSummaryResponse getProgressSummary(Long learnerId, CustomUserDetails actor) {
         Learner learner = learnerService.requireLearner(learnerId);
         learnerAccessPolicy.enforceReadAccess(learner, actor);
+        return buildSummaryForLearner(learner);
+    }
 
+    public LearnerProgressSummaryResponse buildSummaryForLearner(Learner learner) {
+        Long learnerId = learner.getId();
         EnrollmentSummaryCounts counts = computeEnrollmentCounts(learnerId);
 
         Double rawAvgPerformance = progressRepository.findAveragePerformanceByLearnerId(learnerId);

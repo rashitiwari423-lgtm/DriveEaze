@@ -59,6 +59,14 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI());
     }
 
+    @ExceptionHandler(ShareLinkUnavailableException.class)
+    public ResponseEntity<ApiErrorResponse> handleShareLinkUnavailable(
+            ShareLinkUnavailableException ex,
+            HttpServletRequest request
+    ) {
+        return buildResponse(HttpStatus.GONE, ex.getMessage(), request.getRequestURI());
+    }
+
     @ExceptionHandler({EmailAlreadyExistsException.class, DuplicateRecordException.class, SchedulingConflictException.class})
     public ResponseEntity<ApiErrorResponse> handleDuplicate(
             RuntimeException ex,
