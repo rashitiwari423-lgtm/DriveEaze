@@ -31,6 +31,8 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
     @EntityGraph(attributePaths = {"learner", "enrollment", "enrollment.course", "instructor", "vehicle"})
     List<Lesson> findByVehicleIdOrderByLessonDateAscStartTimeAsc(Long vehicleId);
 
+    boolean existsByLearnerIdAndInstructorUserId(Long learnerId, Long instructorUserId);
+
     @Query("""
             SELECT l FROM Lesson l
             WHERE l.instructor.id = :instructorId
