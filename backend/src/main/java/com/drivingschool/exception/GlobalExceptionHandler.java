@@ -59,7 +59,7 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI());
     }
 
-    @ExceptionHandler({EmailAlreadyExistsException.class, DuplicateRecordException.class})
+    @ExceptionHandler({EmailAlreadyExistsException.class, DuplicateRecordException.class, SchedulingConflictException.class})
     public ResponseEntity<ApiErrorResponse> handleDuplicate(
             RuntimeException ex,
             HttpServletRequest request
