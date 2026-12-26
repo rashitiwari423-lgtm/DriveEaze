@@ -5,6 +5,9 @@ import { z } from 'zod';
 import { BookOpen, Clock, Pencil, Plus, Users } from 'lucide-react';
 import { Button, Card, Input, Modal, PageHeader, Select, StatusBadge, Textarea, useToast } from '@/components';
 import { useAppData } from '@/context/AppDataContext';
+import { useAuth } from '@/context/AuthContext';
+import { isLiveApiEnabled } from '@/services/api/httpClient';
+import { toBackendVehicleType } from '@/services/api/phase2Adapters';
 import type { Course, VehicleCategory } from '@/types/domain';
 import { formatCurrency } from '@/utils/formatters';
 
@@ -24,7 +27,10 @@ const courseSchema = z.object({
 type CourseFormValues = z.infer<typeof courseSchema>;
 
 export function CoursesPage() {
-  const { courses, addCourse, updateCourse } = useAppData();
+  const { user } = useAuth();
+  const { courses, addCourse, updateCourse, createCourseLive, updateCourseLive, updateCourseStatusLive } =
+    useAppData();
+  const canManageCourses = !isLiveApiEnabled() || user?.role === 'OWNER';
   const { pushToast } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Course | null>(null);
@@ -73,7 +79,53 @@ export function CoursesPage() {
     setModalOpen(true);
   };
 
-  const onSubmit = (values: CourseFormValues) => {
+  const onSubmit = async (values: CourseFormValues) => {
+    if (isLiveApiEnabled()) {
+      const payload = {
+        name: values.name,
+        description: values.description,
+        vehicleType: toBackendVehicleType(values.vehicleType),
+        price: values.fee,
+        totalLessons: values.totalLessons,
+        lessonDurationMinutes: values.lessonDurationMinutes,
+        theoryClasses: editing?.theorySessions ?? 4,
+        simulatorSessions: values.vehicleType === 'Scooter' ? 0 : editing?.simulatorSessions ?? 2,
+        licenceServiceIncluded: editing?.includesLicenceAssistance ?? values.name.toLowerCase().includes('licence'),
+      };
+      const res = editing
+        ? await updateCourseLive(editing.id, payload)
+        : await createCourseLive(payload);
+      if (!res.ok) {
+        pushToast({
+          tone: 'error',
+          title: editing ? 'Failed to update course' : 'Failed to create course',
+          description: res.error,
+        });
+        return;
+      }
+      if (editing) {
+        const nextActive = values.status === 'Active';
+        if ((editing.status === 'Active') !== nextActive) {
+          const statusRes = await updateCourseStatusLive(editing.id, nextActive);
+          if (!statusRes.ok) {
+            pushToast({
+              tone: 'warning',
+              title: 'Course saved, status unchanged',
+              description: statusRes.error,
+            });
+            setModalOpen(false);
+            return;
+          }
+        }
+      }
+      pushToast({
+        tone: 'success',
+        title: editing ? 'Course updated' : 'Course created',
+        description: `${values.name} saved to database.`,
+      });
+      setModalOpen(false);
+      return;
+    }
     if (editing) {
       updateCourse(editing.id, values);
       pushToast({ tone: 'success', title: 'Course updated', description: `${values.name} catalog saved.` });
@@ -97,9 +149,11 @@ export function CoursesPage() {
         title="Course Catalog"
         subtitle="Configure training packages, lesson durations, fees, and vehicle types."
         actions={
-          <Button leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={openAdd}>
-            Add Course
-          </Button>
+          canManageCourses ? (
+            <Button leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={openAdd}>
+              Add Course
+            </Button>
+          ) : undefined
         }
       />
 
@@ -156,14 +210,16 @@ export function CoursesPage() {
                 <Button size="sm" variant="outline" onClick={() => setViewing(course)}>
                   Details
                 </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  leftIcon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
-                  onClick={() => openEdit(course)}
-                >
-                  Edit
-                </Button>
+                {canManageCourses && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    leftIcon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
+                    onClick={() => openEdit(course)}
+                  >
+                    Edit
+                  </Button>
+                )}
               </div>
             </div>
           </Card>

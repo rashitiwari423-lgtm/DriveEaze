@@ -29,6 +29,8 @@ import type {
   VehicleCategory,
 } from '@/types/domain';
 import type { BookTrialInput, ConvertEnquiryInput } from '@/context/AppDataContext';
+import { isLiveApiEnabled } from '@/services/api/httpClient';
+import type { BackendConvertEnquiryPayload } from '@/services/api/phase2Adapters';
 import { formatCurrency, formatDate, normalizePhone } from '@/utils/formatters';
 
 const PIPELINE_STATUSES: EnquiryStatus[] = [
@@ -57,8 +59,13 @@ interface EnquiryDetailModalProps {
   vehicles: Vehicle[];
   existingLearners: Learner[];
   onSaveFollowUp: (id: string, status: EnquiryStatus, note?: string, nextFollowUp?: string) => void;
+  onSaveStatusLive?: (id: string, status: EnquiryStatus) => Promise<{ ok: boolean; error?: string }>;
   onBookTrial: (id: string, input: BookTrialInput) => { ok: boolean; error?: string };
   onConvert: (id: string, input: ConvertEnquiryInput) => { ok: boolean; error?: string; data?: Learner };
+  onConvertLive?: (
+    id: string,
+    payload: BackendConvertEnquiryPayload
+  ) => Promise<{ ok: boolean; error?: string; data?: Learner }>;
 }
 
 export function EnquiryDetailModal({
@@ -70,8 +77,10 @@ export function EnquiryDetailModal({
   vehicles,
   existingLearners,
   onSaveFollowUp,
+  onSaveStatusLive,
   onBookTrial,
   onConvert,
+  onConvertLive,
 }: EnquiryDetailModalProps) {
   const { pushToast } = useToast();
   const [activeTab, setActiveTab] = useState<'overview' | 'followup' | 'trial' | 'convert'>('overview');
@@ -139,8 +148,26 @@ export function EnquiryDetailModal({
 
   const selectedCourse = courses.find((c) => c.id === convertCourseId) ?? courses[0];
 
-  const handleFollowUpSubmit = (e: React.FormEvent) => {
+  const handleFollowUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLiveApiEnabled() && onSaveStatusLive) {
+      const res = await onSaveStatusLive(enquiry.id, nextStatus);
+      if (!res.ok) {
+        pushToast({
+          tone: 'error',
+          title: 'Status update rejected',
+          description: res.error,
+        });
+        return;
+      }
+      pushToast({
+        tone: 'success',
+        title: 'Enquiry status updated',
+        description: `${enquiry.name} updated to ${nextStatus}.`,
+      });
+      setFollowUpNote('');
+      return;
+    }
     onSaveFollowUp(enquiry.id, nextStatus, followUpNote.trim() || undefined, followUpDate);
     pushToast({
       tone: 'success',
@@ -171,8 +198,39 @@ export function EnquiryDetailModal({
     setActiveTab('overview');
   };
 
-  const handleConvertSubmit = (e: React.FormEvent) => {
+  const handleConvertSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLiveApiEnabled() && onConvertLive) {
+      const numericCourseId = Number(convertCourseId);
+      if (!Number.isFinite(numericCourseId) || numericCourseId <= 0) {
+        pushToast({
+          tone: 'error',
+          title: 'Invalid course',
+          description: 'Select an active course before converting.',
+        });
+        return;
+      }
+      const res = await onConvertLive(enquiry.id, {
+        courseId: numericCourseId,
+        dateOfBirth: convertDob || undefined,
+        address: convertAddress || undefined,
+        emergencyContact: convertEmergency || undefined,
+        pickupLocation: convertPickup || undefined,
+        startDate: new Date().toISOString().slice(0, 10),
+        agreedFee: selectedCourse?.fee,
+      });
+      if (!res.ok) {
+        pushToast({ tone: 'error', title: 'Conversion blocked', description: res.error });
+        return;
+      }
+      pushToast({
+        tone: 'success',
+        title: 'Enquiry converted to Learner',
+        description: `${res.data?.name} enrolled (${res.data?.enrollmentCode}).`,
+      });
+      onClose();
+      return;
+    }
     const res = onConvert(enquiry.id, {
       courseId: convertCourseId,
       instructorId: convertInstructorId,

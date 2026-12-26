@@ -3,6 +3,10 @@ import axios, { type AxiosError, type AxiosRequestConfig } from 'axios';
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL?.trim() || 'http://localhost:8080/api';
 
+export function isLiveApiEnabled(): boolean {
+  return import.meta.env.VITE_ENABLE_LIVE_API === 'true';
+}
+
 export const httpClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 8000,
@@ -34,26 +38,22 @@ export function normalizeApiError(error: unknown): ApiError {
   }
   return {
     status: 0,
-    message: 'Backend server unreachable. Running in local workspace mode.',
+    message: 'Backend server unreachable. Verify the Spring Boot server is running.',
   };
 }
 
 /**
- * Attempts live Spring Boot REST request when `VITE_ENABLE_LIVE_API === 'true'`,
- * otherwise serves clean deterministic mock state so UI remains fast and interactive offline.
+ * Executes a live Spring Boot REST request when `VITE_ENABLE_LIVE_API === 'true'`,
+ * surfacing real API errors instead of masking them with mock responses.
+ * When live API mode is disabled, resolves deterministic mock state for offline previews.
  */
 export async function requestWithFallback<T>(
   config: AxiosRequestConfig,
   mockResolver: () => T | Promise<T>
 ): Promise<T> {
-  const useLiveApi = import.meta.env.VITE_ENABLE_LIVE_API === 'true';
-  if (!useLiveApi) {
+  if (!isLiveApiEnabled()) {
     return mockResolver();
   }
-  try {
-    const response = await httpClient.request<T>(config);
-    return response.data;
-  } catch {
-    return mockResolver();
-  }
+  const response = await httpClient.request<T>(config);
+  return response.data;
 }

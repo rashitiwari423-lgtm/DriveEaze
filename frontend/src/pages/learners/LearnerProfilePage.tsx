@@ -64,7 +64,7 @@ export function LearnerProfilePage() {
   const [payMethod, setPayMethod] = useState<PaymentMethod>('UPI');
   const [payRef, setPayRef] = useState('');
 
-  const learner = learners.find((l) => l.id === id) ?? learners[0];
+  const learner = learners.find((l) => l.id === id);
 
   if (!learner) {
     return (

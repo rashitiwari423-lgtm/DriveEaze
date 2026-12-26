@@ -14,6 +14,8 @@ import {
   useToast,
 } from '@/components';
 import { useAppData } from '@/context/AppDataContext';
+import { isLiveApiEnabled } from '@/services/api/httpClient';
+import { toBackendVehicleType } from '@/services/api/phase2Adapters';
 import type { Learner, LearnerDocument, LearnerStatus, PaymentStatus } from '@/types/domain';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import { LearnerFormModal, type LearnerFormValues } from './LearnerFormModal';
@@ -22,7 +24,19 @@ import { LearnerDetailsModal } from './LearnerDetailsModal';
 export function LearnersPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { learners, courses, instructors, addLearner, updateLearner } = useAppData();
+  const {
+    learners,
+    courses,
+    instructors,
+    addLearner,
+    updateLearner,
+    refreshPhase2Data,
+    createLearnerLive,
+    updateLearnerLive,
+    createEnrollmentLive,
+    phase2Loading,
+    phase2Error,
+  } = useAppData();
   const { pushToast } = useToast();
 
   const [query, setQuery] = useState('');
@@ -42,7 +56,7 @@ export function LearnersPage() {
     if (searchParams.get('action')) setSearchParams({});
   };
 
-  const handleSave = (
+  const handleSave = async (
     values: LearnerFormValues,
     initialDocs: { idProof: boolean; addressProof: boolean; photo: boolean }
   ) => {
@@ -51,6 +65,71 @@ export function LearnersPage() {
     const paid = Math.min(course.fee, values.amountPaid);
     const paymentStatus: PaymentStatus =
       paid >= course.fee ? 'Paid' : paid > 0 ? 'Partially Paid' : 'Unpaid';
+
+    if (isLiveApiEnabled()) {
+      const payload = {
+        fullName: values.name,
+        email: values.email || undefined,
+        phone: values.phone,
+        dateOfBirth: values.dateOfBirth || undefined,
+        address: values.address || undefined,
+        emergencyContact: values.emergencyContact || undefined,
+        vehiclePreference: toBackendVehicleType(values.preferredVehicleType),
+        pickupLocation: values.pickupAddress || undefined,
+      };
+      if (editingLearner) {
+        const res = await updateLearnerLive(editingLearner.id, payload);
+        if (!res.ok) {
+          pushToast({
+            tone: 'error',
+            title: 'Failed to update learner',
+            description: res.error,
+          });
+          return;
+        }
+        pushToast({
+          tone: 'success',
+          title: 'Learner updated',
+          description: `${values.name}'s profile saved to database.`,
+        });
+      } else {
+        const learnerRes = await createLearnerLive(payload);
+        if (!learnerRes.ok || !learnerRes.data) {
+          pushToast({
+            tone: 'error',
+            title: 'Failed to create learner',
+            description: learnerRes.error,
+          });
+          return;
+        }
+        const numericCourseId = Number(course?.id);
+        if (Number.isFinite(numericCourseId) && numericCourseId > 0) {
+          const enrRes = await createEnrollmentLive({
+            learnerId: Number(learnerRes.data.id),
+            courseId: numericCourseId,
+            enrollmentDate: values.enrollmentDate,
+            startDate: values.enrollmentDate,
+            agreedFee: course.fee,
+          });
+          if (!enrRes.ok) {
+            pushToast({
+              tone: 'warning',
+              title: 'Learner created, enrollment failed',
+              description: enrRes.error,
+            });
+            closeModal();
+            return;
+          }
+        }
+        pushToast({
+          tone: 'success',
+          title: 'Learner enrolled',
+          description: `${learnerRes.data.name} saved and enrolled in ${course.name}.`,
+        });
+      }
+      closeModal();
+      return;
+    }
 
     if (editingLearner) {
       updateLearner(editingLearner.id, {
@@ -164,8 +243,13 @@ export function LearnersPage() {
   const hasFilters =
     Boolean(query) || statusFilter !== 'ALL' || courseFilter !== 'ALL' || paymentFilter !== 'ALL';
 
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
     setLoadError(null);
+    if (isLiveApiEnabled()) {
+      await refreshPhase2Data();
+      pushToast({ tone: 'info', title: 'Learners synced from server' });
+      return;
+    }
     setIsLoading(true);
     window.setTimeout(() => {
       setIsLoading(false);
@@ -384,10 +468,13 @@ export function LearnersPage() {
         )}
       </div>
 
-      {isLoading ? (
+      {isLoading || (isLiveApiEnabled() && phase2Loading) ? (
         <LoadingSkeleton rows={6} />
-      ) : loadError ? (
-        <ErrorState message={loadError} onRetry={handleRefresh} />
+      ) : loadError || (isLiveApiEnabled() && phase2Error) ? (
+        <ErrorState
+          message={loadError ?? phase2Error ?? 'Failed to load learners.'}
+          onRetry={() => void handleRefresh()}
+        />
       ) : (
         <DataTable
           data={filtered}

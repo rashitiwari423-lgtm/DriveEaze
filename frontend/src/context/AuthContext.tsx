@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { authApi } from '@/services/api/firstGearServices';
+import { isLiveApiEnabled } from '@/services/api/httpClient';
 import { DEMO_USERS } from '@/services/api/mockData';
 import type { AuthUser, UserRole } from '@/types/domain';
 
@@ -34,11 +35,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_USER_KEY);
-      if (saved) return JSON.parse(saved) as AuthUser;
+      const savedToken = localStorage.getItem(STORAGE_TOKEN_KEY);
+      if (saved && (!isLiveApiEnabled() || savedToken)) {
+        return JSON.parse(saved) as AuthUser;
+      }
     } catch {
       // Ignore storage errors
     }
-    return DEMO_USERS.OWNER;
+    return isLiveApiEnabled() ? null : DEMO_USERS.OWNER;
   });
   const [isLoading, setIsLoading] = useState(false);
 
@@ -69,6 +73,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    if (isLiveApiEnabled()) {
+      void authApi.logout().catch(() => {
+        // Stateless JWT logout clears local token even if server is unreachable
+      });
+    }
     localStorage.removeItem(STORAGE_TOKEN_KEY);
     localStorage.removeItem(STORAGE_USER_KEY);
     setUser(null);

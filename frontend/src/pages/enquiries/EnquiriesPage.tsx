@@ -13,6 +13,11 @@ import {
   useToast,
 } from '@/components';
 import { useAppData } from '@/context/AppDataContext';
+import { isLiveApiEnabled } from '@/services/api/httpClient';
+import {
+  toBackendEnquirySource,
+  toBackendVehicleType,
+} from '@/services/api/phase2Adapters';
 import type { Enquiry, EnquiryStatus } from '@/types/domain';
 import { formatDate } from '@/utils/formatters';
 import { EnquiryFormModal, type EnquiryFormValues } from './EnquiryFormModal';
@@ -39,6 +44,13 @@ export function EnquiriesPage() {
     updateEnquiryStatus,
     bookEnquiryTrial,
     convertEnquiryToLearner,
+    refreshPhase2Data,
+    createEnquiryLive,
+    updateEnquiryLive,
+    updateEnquiryStatusLive,
+    convertEnquiryLive,
+    phase2Loading,
+    phase2Error,
   } = useAppData();
   const { pushToast } = useToast();
 
@@ -58,8 +70,41 @@ export function EnquiriesPage() {
     [detailEnquiryId, enquiries]
   );
 
-  const handleSaveForm = (values: EnquiryFormValues) => {
+  const handleSaveForm = async (values: EnquiryFormValues) => {
     const course = courses.find((c) => c.id === values.desiredCourseId) ?? courses[0];
+    if (isLiveApiEnabled()) {
+      const payload = {
+        name: values.name,
+        email: values.email || undefined,
+        phone: values.phone,
+        courseInterested: course.name,
+        vehicleType: toBackendVehicleType(values.preferredVehicle),
+        preferredTime: values.preferredTimeSlot,
+        pickupRequired: Boolean(values.pickupArea?.trim()),
+        source: toBackendEnquirySource(values.source),
+        notes: values.notes ?? undefined,
+        followUpDate: values.nextFollowUp || undefined,
+      };
+      const result = editingEnquiry
+        ? await updateEnquiryLive(editingEnquiry.id, payload)
+        : await createEnquiryLive(payload);
+      if (!result.ok) {
+        pushToast({
+          tone: 'error',
+          title: editingEnquiry ? 'Failed to update enquiry' : 'Failed to create enquiry',
+          description: result.error,
+        });
+        return;
+      }
+      pushToast({
+        tone: 'success',
+        title: editingEnquiry ? 'Enquiry updated' : 'Enquiry added',
+        description: `${values.name} saved to database.`,
+      });
+      setFormOpen(false);
+      setEditingEnquiry(null);
+      return;
+    }
     if (editingEnquiry) {
       updateEnquiry(editingEnquiry.id, {
         name: values.name,
@@ -131,8 +176,13 @@ export function EnquiriesPage() {
   const hasFilters =
     Boolean(query) || statusFilter !== 'ALL' || sourceFilter !== 'ALL' || courseFilter !== 'ALL';
 
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
     setLoadError(null);
+    if (isLiveApiEnabled()) {
+      await refreshPhase2Data();
+      pushToast({ tone: 'info', title: 'Enquiries refreshed from server' });
+      return;
+    }
     setIsLoading(true);
     window.setTimeout(() => {
       setIsLoading(false);
@@ -330,10 +380,13 @@ export function EnquiriesPage() {
         )}
       </div>
 
-      {isLoading ? (
+      {isLoading || (isLiveApiEnabled() && phase2Loading) ? (
         <LoadingSkeleton rows={5} />
-      ) : loadError ? (
-        <ErrorState message={loadError} onRetry={handleRefresh} />
+      ) : loadError || (isLiveApiEnabled() && phase2Error) ? (
+        <ErrorState
+          message={loadError ?? phase2Error ?? 'Failed to load enquiries.'}
+          onRetry={() => void handleRefresh()}
+        />
       ) : (
         <DataTable
           data={filtered}
@@ -371,8 +424,10 @@ export function EnquiriesPage() {
         vehicles={vehicles}
         existingLearners={learners}
         onSaveFollowUp={updateEnquiryStatus}
+        onSaveStatusLive={updateEnquiryStatusLive}
         onBookTrial={bookEnquiryTrial}
         onConvert={convertEnquiryToLearner}
+        onConvertLive={convertEnquiryLive}
       />
     </div>
   );

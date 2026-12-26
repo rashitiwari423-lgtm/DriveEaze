@@ -1,4 +1,26 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  coursesApi,
+  enquiriesApi,
+  enrollmentsApi,
+  learnersApi,
+} from '@/services/api/firstGearServices';
+import { isLiveApiEnabled, normalizeApiError } from '@/services/api/httpClient';
+import {
+  mapBackendCourse,
+  mapBackendEnquiry,
+  mapBackendLearner,
+  toBackendEnquirySource,
+  toBackendEnquiryStatus,
+  toBackendVehicleType,
+  type BackendConvertEnquiryPayload,
+  type BackendCoursePayload,
+  type BackendEnquiryPayload,
+  type BackendEnrollmentPayload,
+  type BackendEnrollmentResponse,
+  type BackendLearnerPayload,
+} from '@/services/api/phase2Adapters';
+import { useAuth } from '@/context/AuthContext';
 import {
   INITIAL_BOOKINGS,
   INITIAL_COURSES,
@@ -91,6 +113,29 @@ interface AppDataContextValue {
   fraudAlerts: FraudAlert[];
   logbookEvents: LogbookEvent[];
   notifications: NotificationItem[];
+  enrollments: BackendEnrollmentResponse[];
+  phase2Loading: boolean;
+  phase2Error: string | null;
+  refreshPhase2Data: () => Promise<void>;
+
+  createEnquiryLive: (payload: BackendEnquiryPayload) => Promise<ActionResult<Enquiry>>;
+  updateEnquiryLive: (id: string, payload: BackendEnquiryPayload) => Promise<ActionResult<Enquiry>>;
+  updateEnquiryStatusLive: (id: string, status: EnquiryStatus) => Promise<ActionResult<Enquiry>>;
+  deleteEnquiryLive: (id: string) => Promise<ActionResult>;
+  convertEnquiryLive: (
+    id: string,
+    payload: BackendConvertEnquiryPayload
+  ) => Promise<ActionResult<Learner>>;
+  createLearnerLive: (payload: BackendLearnerPayload) => Promise<ActionResult<Learner>>;
+  updateLearnerLive: (id: string, payload: BackendLearnerPayload) => Promise<ActionResult<Learner>>;
+  updateLearnerStatusLive: (id: string, active: boolean) => Promise<ActionResult>;
+  createCourseLive: (payload: BackendCoursePayload) => Promise<ActionResult<Course>>;
+  updateCourseLive: (id: string, payload: BackendCoursePayload) => Promise<ActionResult<Course>>;
+  updateCourseStatusLive: (id: string, active: boolean) => Promise<ActionResult>;
+  createEnrollmentLive: (
+    payload: BackendEnrollmentPayload
+  ) => Promise<ActionResult<BackendEnrollmentResponse>>;
+  cancelEnrollmentLive: (id: string) => Promise<ActionResult<BackendEnrollmentResponse>>;
 
   addLearner: (learner: Omit<Learner, 'id' | 'enrollmentCode' | 'skills' | 'documents' | 'practiceTests'> & { documents?: LearnerDocument[] }) => Learner;
   updateLearner: (id: string, patch: Partial<Learner>) => void;
@@ -140,6 +185,7 @@ interface AppDataContextValue {
 const AppDataContext = createContext<AppDataContextValue | null>(null);
 
 export function AppDataProvider({ children }: { children: ReactNode }) {
+  const { user, isAuthenticated } = useAuth();
   const [learners, setLearners] = useState<Learner[]>(INITIAL_LEARNERS);
   const [enquiries, setEnquiries] = useState<Enquiry[]>(INITIAL_ENQUIRIES);
   const [courses, setCourses] = useState<Course[]>(INITIAL_COURSES);
@@ -154,6 +200,236 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [fraudAlerts, setFraudAlerts] = useState<FraudAlert[]>(INITIAL_FRAUD_ALERTS);
   const [logbookEvents, setLogbookEvents] = useState<LogbookEvent[]>(INITIAL_LOGBOOK_EVENTS);
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [enrollments, setEnrollments] = useState<BackendEnrollmentResponse[]>([]);
+  const [phase2Loading, setPhase2Loading] = useState(false);
+  const [phase2Error, setPhase2Error] = useState<string | null>(null);
+
+  const refreshPhase2Data = useCallback(async () => {
+    if (!isLiveApiEnabled() || !isAuthenticated || !user) {
+      return;
+    }
+    setPhase2Loading(true);
+    setPhase2Error(null);
+    try {
+      if (user.role === 'OWNER' || user.role === 'STAFF') {
+        const [rawCourses, rawEnquiries, rawLearners, rawEnrollments] = await Promise.all([
+          coursesApi.listLive(),
+          enquiriesApi.listLive(),
+          learnersApi.listLive(),
+          enrollmentsApi.listLive(),
+        ]);
+        const enrolledCounts = new Map<number, number>();
+        for (const enr of rawEnrollments) {
+          if (enr.status === 'ACTIVE' || enr.status === 'COMPLETED') {
+            enrolledCounts.set(enr.courseId, (enrolledCounts.get(enr.courseId) ?? 0) + 1);
+          }
+        }
+        const mappedCourses = rawCourses.map((c) =>
+          mapBackendCourse(c, enrolledCounts.get(c.id) ?? 0)
+        );
+        const mappedEnquiries = rawEnquiries.map((e) => mapBackendEnquiry(e, mappedCourses));
+        const mappedLearners = rawLearners.map((l) =>
+          mapBackendLearner(l, rawEnrollments, mappedCourses)
+        );
+        setCourses(mappedCourses);
+        setEnquiries(mappedEnquiries);
+        setLearners(mappedLearners);
+        setEnrollments(rawEnrollments);
+      } else if (user.role === 'LEARNER') {
+        const [myLearner, myEnrollments] = await Promise.all([
+          learnersApi.meLive(),
+          enrollmentsApi.listMineLive(),
+        ]);
+        setEnrollments(myEnrollments);
+        setLearners([mapBackendLearner(myLearner, myEnrollments, [])]);
+      }
+    } catch (err) {
+      const apiErr = normalizeApiError(err);
+      setPhase2Error(apiErr.message);
+    } finally {
+      setPhase2Loading(false);
+    }
+  }, [isAuthenticated, user]);
+
+  useEffect(() => {
+    void refreshPhase2Data();
+  }, [refreshPhase2Data]);
+
+  const createEnquiryLive: AppDataContextValue['createEnquiryLive'] = useCallback(
+    async (payload) => {
+      try {
+        const created = await enquiriesApi.createLive(payload);
+        await refreshPhase2Data();
+        return { ok: true, data: mapBackendEnquiry(created, courses) };
+      } catch (err) {
+        return { ok: false, error: normalizeApiError(err).message };
+      }
+    },
+    [courses, refreshPhase2Data]
+  );
+
+  const updateEnquiryLive: AppDataContextValue['updateEnquiryLive'] = useCallback(
+    async (id, payload) => {
+      try {
+        const updated = await enquiriesApi.updateLive(id, payload);
+        await refreshPhase2Data();
+        return { ok: true, data: mapBackendEnquiry(updated, courses) };
+      } catch (err) {
+        return { ok: false, error: normalizeApiError(err).message };
+      }
+    },
+    [courses, refreshPhase2Data]
+  );
+
+  const updateEnquiryStatusLive: AppDataContextValue['updateEnquiryStatusLive'] = useCallback(
+    async (id, status) => {
+      try {
+        const updated = await enquiriesApi.updateStatusLive(id, toBackendEnquiryStatus(status));
+        await refreshPhase2Data();
+        return { ok: true, data: mapBackendEnquiry(updated, courses) };
+      } catch (err) {
+        return { ok: false, error: normalizeApiError(err).message };
+      }
+    },
+    [courses, refreshPhase2Data]
+  );
+
+  const deleteEnquiryLive: AppDataContextValue['deleteEnquiryLive'] = useCallback(
+    async (id) => {
+      try {
+        await enquiriesApi.deleteLive(id);
+        await refreshPhase2Data();
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: normalizeApiError(err).message };
+      }
+    },
+    [refreshPhase2Data]
+  );
+
+  const convertEnquiryLive: AppDataContextValue['convertEnquiryLive'] = useCallback(
+    async (id, payload) => {
+      try {
+        const result = await enquiriesApi.convertLive(id, payload);
+        await refreshPhase2Data();
+        return {
+          ok: true,
+          data: mapBackendLearner(result.learner, [result.enrollment], courses),
+        };
+      } catch (err) {
+        return { ok: false, error: normalizeApiError(err).message };
+      }
+    },
+    [courses, refreshPhase2Data]
+  );
+
+  const createLearnerLive: AppDataContextValue['createLearnerLive'] = useCallback(
+    async (payload) => {
+      try {
+        const created = await learnersApi.createLive(payload);
+        await refreshPhase2Data();
+        return { ok: true, data: mapBackendLearner(created, [], courses) };
+      } catch (err) {
+        return { ok: false, error: normalizeApiError(err).message };
+      }
+    },
+    [courses, refreshPhase2Data]
+  );
+
+  const updateLearnerLive: AppDataContextValue['updateLearnerLive'] = useCallback(
+    async (id, payload) => {
+      try {
+        const updated = await learnersApi.updateLive(id, payload);
+        await refreshPhase2Data();
+        return { ok: true, data: mapBackendLearner(updated, enrollments, courses) };
+      } catch (err) {
+        return { ok: false, error: normalizeApiError(err).message };
+      }
+    },
+    [courses, enrollments, refreshPhase2Data]
+  );
+
+  const updateLearnerStatusLive: AppDataContextValue['updateLearnerStatusLive'] = useCallback(
+    async (id, active) => {
+      try {
+        await learnersApi.updateStatusLive(id, active);
+        await refreshPhase2Data();
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: normalizeApiError(err).message };
+      }
+    },
+    [refreshPhase2Data]
+  );
+
+  const createCourseLive: AppDataContextValue['createCourseLive'] = useCallback(
+    async (payload) => {
+      try {
+        const created = await coursesApi.createLive(payload);
+        await refreshPhase2Data();
+        return { ok: true, data: mapBackendCourse(created) };
+      } catch (err) {
+        return { ok: false, error: normalizeApiError(err).message };
+      }
+    },
+    [refreshPhase2Data]
+  );
+
+  const updateCourseLive: AppDataContextValue['updateCourseLive'] = useCallback(
+    async (id, payload) => {
+      try {
+        const updated = await coursesApi.updateLive(id, payload);
+        await refreshPhase2Data();
+        return { ok: true, data: mapBackendCourse(updated) };
+      } catch (err) {
+        return { ok: false, error: normalizeApiError(err).message };
+      }
+    },
+    [refreshPhase2Data]
+  );
+
+  const updateCourseStatusLive: AppDataContextValue['updateCourseStatusLive'] = useCallback(
+    async (id, active) => {
+      try {
+        await coursesApi.updateStatusLive(id, active);
+        await refreshPhase2Data();
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: normalizeApiError(err).message };
+      }
+    },
+    [refreshPhase2Data]
+  );
+
+  const createEnrollmentLive: AppDataContextValue['createEnrollmentLive'] = useCallback(
+    async (payload) => {
+      try {
+        const created = await enrollmentsApi.createLive(payload);
+        await refreshPhase2Data();
+        return { ok: true, data: created };
+      } catch (err) {
+        return { ok: false, error: normalizeApiError(err).message };
+      }
+    },
+    [refreshPhase2Data]
+  );
+
+  const cancelEnrollmentLive: AppDataContextValue['cancelEnrollmentLive'] = useCallback(
+    async (id) => {
+      try {
+        const updated = await enrollmentsApi.cancelLive(id);
+        await refreshPhase2Data();
+        return { ok: true, data: updated };
+      } catch (err) {
+        return { ok: false, error: normalizeApiError(err).message };
+      }
+    },
+    [refreshPhase2Data]
+  );
+
+  // Keep unused adapter exports referenced cleanly for downstream callers
+  void toBackendEnquirySource;
+  void toBackendVehicleType;
 
   const addLearner: AppDataContextValue['addLearner'] = useCallback((payload) => {
     const newLearner: Learner = {
@@ -1034,6 +1310,23 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         fraudAlerts,
         logbookEvents,
         notifications,
+        enrollments,
+        phase2Loading,
+        phase2Error,
+        refreshPhase2Data,
+        createEnquiryLive,
+        updateEnquiryLive,
+        updateEnquiryStatusLive,
+        deleteEnquiryLive,
+        convertEnquiryLive,
+        createLearnerLive,
+        updateLearnerLive,
+        updateLearnerStatusLive,
+        createCourseLive,
+        updateCourseLive,
+        updateCourseStatusLive,
+        createEnrollmentLive,
+        cancelEnrollmentLive,
         addLearner,
         updateLearner,
         addLearnerDocument,

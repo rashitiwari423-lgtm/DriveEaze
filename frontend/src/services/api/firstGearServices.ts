@@ -1,4 +1,18 @@
-import { requestWithFallback } from './httpClient';
+import { httpClient, requestWithFallback } from './httpClient';
+import type {
+  BackendConvertEnquiryPayload,
+  BackendCoursePayload,
+  BackendCourseResponse,
+  BackendEnquiryConversionResponse,
+  BackendEnquiryPayload,
+  BackendEnquiryResponse,
+  BackendEnquiryStatus,
+  BackendEnrollmentPayload,
+  BackendEnrollmentResponse,
+  BackendEnrollmentStatus,
+  BackendLearnerPayload,
+  BackendLearnerResponse,
+} from './phase2Adapters';
 import {
   DEMO_USERS,
   INITIAL_BOOKINGS,
@@ -130,6 +144,8 @@ export const authApi = {
 export const learnersApi = {
   list: (params?: { search?: string; active?: boolean }) =>
     requestWithFallback<Learner[]>({ url: '/learners', method: 'GET', params }, () => INITIAL_LEARNERS),
+  listLive: async (params?: { search?: string; active?: boolean }) =>
+    (await httpClient.get<BackendLearnerResponse[]>('/learners', { params })).data,
   getById: (id: string) =>
     requestWithFallback<Learner | undefined>(
       { url: `/learners/${id}`, method: 'GET' },
@@ -137,18 +153,25 @@ export const learnersApi = {
     ),
   me: () =>
     requestWithFallback<Learner>({ url: '/learners/me', method: 'GET' }, () => INITIAL_LEARNERS[0]),
+  meLive: async () => (await httpClient.get<BackendLearnerResponse>('/learners/me')).data,
   create: (payload: Learner) =>
     requestWithFallback<Learner>({ url: '/learners', method: 'POST', data: payload }, () => payload),
+  createLive: async (payload: BackendLearnerPayload) =>
+    (await httpClient.post<BackendLearnerResponse>('/learners', payload)).data,
   update: (id: string, payload: Partial<Learner>) =>
     requestWithFallback<Partial<Learner>>(
       { url: `/learners/${id}`, method: 'PUT', data: payload },
       () => payload
     ),
+  updateLive: async (id: string | number, payload: BackendLearnerPayload) =>
+    (await httpClient.put<BackendLearnerResponse>(`/learners/${id}`, payload)).data,
   updateStatus: (id: string, active: boolean) =>
     requestWithFallback<{ active: boolean }>(
       { url: `/learners/${id}/status`, method: 'PATCH', data: { active } },
       () => ({ active })
     ),
+  updateStatusLive: async (id: string | number, active: boolean) =>
+    (await httpClient.patch<BackendLearnerResponse>(`/learners/${id}/status`, { active })).data,
 };
 
 export const enquiriesApi = {
@@ -157,6 +180,12 @@ export const enquiriesApi = {
       { url: '/enquiries', method: 'GET', params: status ? { status } : undefined },
       () => INITIAL_ENQUIRIES
     ),
+  listLive: async (status?: BackendEnquiryStatus) =>
+    (
+      await httpClient.get<BackendEnquiryResponse[]>('/enquiries', {
+        params: status ? { status } : undefined,
+      })
+    ).data,
   getById: (id: string) =>
     requestWithFallback<Enquiry | undefined>(
       { url: `/enquiries/${id}`, method: 'GET' },
@@ -164,16 +193,25 @@ export const enquiriesApi = {
     ),
   create: (payload: Enquiry) =>
     requestWithFallback<Enquiry>({ url: '/enquiries', method: 'POST', data: payload }, () => payload),
+  createLive: async (payload: BackendEnquiryPayload) =>
+    (await httpClient.post<BackendEnquiryResponse>('/enquiries', payload)).data,
   update: (id: string, payload: Partial<Enquiry>) =>
     requestWithFallback<Partial<Enquiry>>(
       { url: `/enquiries/${id}`, method: 'PUT', data: payload },
       () => payload
     ),
+  updateLive: async (id: string | number, payload: BackendEnquiryPayload) =>
+    (await httpClient.put<BackendEnquiryResponse>(`/enquiries/${id}`, payload)).data,
   updateStatus: (id: string, status: string) =>
     requestWithFallback<{ status: string }>(
       { url: `/enquiries/${id}/status`, method: 'PATCH', data: { status } },
       () => ({ status })
     ),
+  updateStatusLive: async (id: string | number, status: BackendEnquiryStatus) =>
+    (await httpClient.patch<BackendEnquiryResponse>(`/enquiries/${id}/status`, { status })).data,
+  deleteLive: async (id: string | number) => {
+    await httpClient.delete(`/enquiries/${id}`);
+  },
   convert: (
     id: string,
     payload: { courseId: number | string; pickupLocation: string; startDate: string; agreedFee: number }
@@ -182,15 +220,51 @@ export const enquiriesApi = {
       { url: `/enquiries/${id}/convert`, method: 'POST', data: payload },
       () => ({ converted: true })
     ),
+  convertLive: async (id: string | number, payload: BackendConvertEnquiryPayload) =>
+    (await httpClient.post<BackendEnquiryConversionResponse>(`/enquiries/${id}/convert`, payload))
+      .data,
 };
 
 export const coursesApi = {
   list: () => requestWithFallback<Course[]>({ url: '/courses', method: 'GET' }, () => INITIAL_COURSES),
+  listLive: async () => (await httpClient.get<BackendCourseResponse[]>('/courses')).data,
   listActive: () =>
     requestWithFallback<Course[]>(
       { url: '/courses/active', method: 'GET' },
       () => INITIAL_COURSES.filter((c) => c.status === 'Active')
     ),
+  listActiveLive: async () =>
+    (await httpClient.get<BackendCourseResponse[]>('/courses/active')).data,
+  createLive: async (payload: BackendCoursePayload) =>
+    (await httpClient.post<BackendCourseResponse>('/courses', payload)).data,
+  updateLive: async (id: string | number, payload: BackendCoursePayload) =>
+    (await httpClient.put<BackendCourseResponse>(`/courses/${id}`, payload)).data,
+  updateStatusLive: async (id: string | number, active: boolean) =>
+    (await httpClient.patch<BackendCourseResponse>(`/courses/${id}/status`, { active })).data,
+};
+
+export const enrollmentsApi = {
+  listLive: async () =>
+    (await httpClient.get<BackendEnrollmentResponse[]>('/enrollments')).data,
+  listMineLive: async () =>
+    (await httpClient.get<BackendEnrollmentResponse[]>('/enrollments/me')).data,
+  getByIdLive: async (id: string | number) =>
+    (await httpClient.get<BackendEnrollmentResponse>(`/enrollments/${id}`)).data,
+  listByLearnerLive: async (learnerId: string | number) =>
+    (await httpClient.get<BackendEnrollmentResponse[]>(`/learners/${learnerId}/enrollments`)).data,
+  createLive: async (payload: BackendEnrollmentPayload) =>
+    (await httpClient.post<BackendEnrollmentResponse>('/enrollments', payload)).data,
+  updateLive: async (
+    id: string | number,
+    payload: {
+      startDate?: string;
+      expectedEndDate?: string;
+      agreedFee?: number;
+      status?: BackendEnrollmentStatus;
+    }
+  ) => (await httpClient.put<BackendEnrollmentResponse>(`/enrollments/${id}`, payload)).data,
+  cancelLive: async (id: string | number) =>
+    (await httpClient.patch<BackendEnrollmentResponse>(`/enrollments/${id}/cancel`)).data,
 };
 
 export const instructorsApi = {
