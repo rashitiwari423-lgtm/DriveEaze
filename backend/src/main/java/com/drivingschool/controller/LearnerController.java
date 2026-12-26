@@ -3,11 +3,13 @@ package com.drivingschool.controller;
 import com.drivingschool.dto.CreateLearnerRequest;
 import com.drivingschool.dto.EnrollmentResponse;
 import com.drivingschool.dto.LearnerResponse;
+import com.drivingschool.dto.LessonResponse;
 import com.drivingschool.dto.UpdateActiveStatusRequest;
 import com.drivingschool.dto.UpdateLearnerRequest;
 import com.drivingschool.security.CustomUserDetails;
 import com.drivingschool.service.EnrollmentService;
 import com.drivingschool.service.LearnerService;
+import com.drivingschool.service.LessonService;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -33,13 +35,16 @@ public class LearnerController {
 
     private final LearnerService learnerService;
     private final EnrollmentService enrollmentService;
+    private final LessonService lessonService;
 
     public LearnerController(
             LearnerService learnerService,
-            EnrollmentService enrollmentService
+            EnrollmentService enrollmentService,
+            LessonService lessonService
     ) {
         this.learnerService = learnerService;
         this.enrollmentService = enrollmentService;
+        this.lessonService = lessonService;
     }
 
     @PostMapping
@@ -102,5 +107,14 @@ public class LearnerController {
             @AuthenticationPrincipal CustomUserDetails currentUser
     ) {
         return ResponseEntity.ok(enrollmentService.getEnrollmentsByLearner(learnerId, currentUser));
+    }
+
+    @GetMapping("/{learnerId}/lessons")
+    @PreAuthorize("hasAnyRole('OWNER', 'STAFF', 'LEARNER')")
+    public ResponseEntity<List<LessonResponse>> getLearnerLessons(
+            @PathVariable Long learnerId,
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        return ResponseEntity.ok(lessonService.getLessonsByLearner(learnerId, currentUser));
     }
 }
