@@ -53,8 +53,9 @@
 | 8 | `V202612261730__harden_phase3_scheduling_and_history.sql` | `instructors`/`availabilities`/`leaves`/`vehicles`/`lessons` hardening, 3 exact-slot backup `UNIQUE` columns, `lesson_status_history` |
 | 9 | `V202612261630`..`V202612262430` | M2 Phases 4–10 tables (breakdown, skills, licence/RTO, payments/freeze, share links, fraud, expenses) |
 | 10 | `V202612262500__harden_phase4_breakdown_and_recovery.sql` | `vehicle_breakdowns` hardening (`BRK-`, `previous_vehicle_status`, `version`, CHECKs) + `breakdown_affected_lessons` snapshot table |
+| 11 | `V202612262600__harden_phase8_finance_share_and_notifications.sql` | Live-safe expand/backfill: `progress_share_links.token_hash` (SHA-256), `payments` ledger/idempotency/receipt/actor, `course_freezes` actors, `expenses.vehicle_id`, `notifications` outbox/dedup fields |
 
-- **Next migration version MUST be strictly later than `202612262500`** (format: `VyyyyMMddHHmm__description.sql`).
+- **Next migration version MUST be strictly later than `202612262600`** (format: `VyyyyMMddHHmm__description.sql`).
 - Always check `ls backend/src/main/resources/db/migration/` before creating a new migration.
 
 ---
