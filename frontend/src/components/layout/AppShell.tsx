@@ -12,6 +12,7 @@ import {
   Clock,
   CreditCard,
   FileBadge2,
+  FolderKanban,
   GraduationCap,
   HelpCircle,
   LayoutDashboard,
@@ -26,11 +27,13 @@ import {
   Settings,
   Share2,
   ShieldAlert,
+  ShieldCheck,
   Snowflake,
   TrendingUp,
   UserCheck,
   UserPlus,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -54,34 +57,101 @@ interface NavItem {
   label: string;
   icon: React.FC<{ className?: string }>;
   roles: UserRole[];
-  section: 'core' | 'learning' | 'finance' | 'system';
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['owner', 'staff', 'instructor', 'learner'], section: 'core' },
-  { to: '/bookings', label: 'Bookings', icon: CalendarDays, roles: ['owner', 'staff', 'instructor'], section: 'core' },
-  { to: '/enquiries', label: 'Enquiries', icon: UserPlus, roles: ['owner', 'staff'], section: 'core' },
-  { to: '/instructors', label: 'Instructors', icon: UserCheck, roles: ['owner', 'staff'], section: 'core' },
-  { to: '/learners', label: 'Learners', icon: Users, roles: ['owner', 'staff', 'instructor'], section: 'core' },
-  { to: '/vehicles', label: 'Vehicles', icon: Car, roles: ['owner', 'staff', 'instructor'], section: 'core' },
-  { to: '/vehicles/replace', label: 'Vehicle Swap', icon: RefreshCw, roles: ['owner', 'staff', 'instructor'], section: 'core' },
-  { to: '/lessons', label: 'Lessons', icon: CheckSquare, roles: ['owner', 'staff', 'instructor', 'learner'], section: 'core' },
-  { to: '/availability', label: 'Availability', icon: Clock, roles: ['owner', 'staff', 'instructor'], section: 'core' },
-  { to: '/courses', label: 'Courses', icon: GraduationCap, roles: ['owner', 'staff', 'learner'], section: 'learning' },
-  { to: '/progress', label: 'Progress', icon: TrendingUp, roles: ['owner', 'staff', 'instructor', 'learner'], section: 'learning' },
-  { to: '/logbook', label: 'Digital Logbook', icon: BookOpen, roles: ['owner', 'staff', 'instructor', 'learner'], section: 'learning' },
-  { to: '/licences', label: 'Licence & RTO', icon: FileBadge2, roles: ['owner', 'staff', 'instructor', 'learner'], section: 'learning' },
-  { to: '/sharing', label: 'Progress Share', icon: Share2, roles: ['owner', 'staff', 'learner'], section: 'learning' },
-  { to: '/payments', label: 'Payments', icon: CreditCard, roles: ['owner', 'staff', 'learner'], section: 'finance' },
-  { to: '/course-freezes', label: 'Course Freezes', icon: Snowflake, roles: ['owner', 'staff', 'learner'], section: 'finance' },
-  { to: '/expenses', label: 'Expenses', icon: Receipt, roles: ['owner', 'staff'], section: 'finance' },
-  { to: '/reports', label: 'Reports', icon: BarChart3, roles: ['owner', 'staff', 'instructor'], section: 'finance' },
-  { to: '/fraud-alerts', label: 'Fraud Alerts', icon: ShieldAlert, roles: ['owner'], section: 'finance' },
-  { to: '/notifications', label: 'Notifications', icon: Bell, roles: ['owner', 'staff', 'instructor', 'learner'], section: 'system' },
-  { to: '/chatbot', label: 'AI Assistant', icon: Bot, roles: ['owner', 'staff'], section: 'system' },
-  { to: '/settings', label: 'Settings', icon: Settings, roles: ['owner', 'staff', 'instructor', 'learner'], section: 'system' },
-  { to: '/help', label: 'Help Center', icon: HelpCircle, roles: ['owner', 'staff', 'instructor', 'learner'], section: 'system' },
+interface NavGroup {
+  id: string;
+  label: string;
+  icon: React.FC<{ className?: string }>;
+  to?: string;
+  children?: NavItem[];
+  roles: UserRole[];
+}
+
+const SIDEBAR_GROUPS: NavGroup[] = [
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    icon: LayoutDashboard,
+    to: '/',
+    roles: ['owner', 'staff', 'instructor', 'learner'],
+  },
+  {
+    id: 'operations',
+    label: 'Operations',
+    icon: FolderKanban,
+    roles: ['owner', 'staff', 'instructor'],
+    children: [
+      { to: '/bookings', label: 'Bookings', icon: CalendarDays, roles: ['owner', 'staff', 'instructor'] },
+      { to: '/enquiries', label: 'Enquiries', icon: UserPlus, roles: ['owner', 'staff'] },
+      { to: '/learners', label: 'Learners', icon: Users, roles: ['owner', 'staff', 'instructor'] },
+    ],
+  },
+  {
+    id: 'training',
+    label: 'Training',
+    icon: GraduationCap,
+    roles: ['owner', 'staff', 'instructor', 'learner'],
+    children: [
+      { to: '/instructors', label: 'Instructors', icon: UserCheck, roles: ['owner', 'staff'] },
+      { to: '/lessons', label: 'Lessons', icon: CheckSquare, roles: ['owner', 'staff', 'instructor', 'learner'] },
+      { to: '/availability', label: 'Availability', icon: Clock, roles: ['owner', 'staff', 'instructor'] },
+      { to: '/courses', label: 'Courses', icon: GraduationCap, roles: ['owner', 'staff', 'learner'] },
+      { to: '/progress', label: 'Progress', icon: TrendingUp, roles: ['owner', 'staff', 'instructor', 'learner'] },
+      { to: '/logbook', label: 'Digital Logbook', icon: BookOpen, roles: ['owner', 'staff', 'instructor', 'learner'] },
+    ],
+  },
+  {
+    id: 'fleet',
+    label: 'Fleet',
+    icon: Car,
+    roles: ['owner', 'staff', 'instructor'],
+    children: [
+      { to: '/vehicles', label: 'Vehicles', icon: Car, roles: ['owner', 'staff', 'instructor'] },
+      { to: '/vehicles/replace', label: 'Vehicle Swap', icon: RefreshCw, roles: ['owner', 'staff', 'instructor'] },
+    ],
+  },
+  {
+    id: 'finance',
+    label: 'Finance',
+    icon: Wallet,
+    roles: ['owner', 'staff', 'learner'],
+    children: [
+      { to: '/payments', label: 'Payments', icon: CreditCard, roles: ['owner', 'staff', 'learner'] },
+      { to: '/course-freezes', label: 'Course Freezes', icon: Snowflake, roles: ['owner', 'staff', 'learner'] },
+      { to: '/expenses', label: 'Expenses', icon: Receipt, roles: ['owner', 'staff'] },
+    ],
+  },
+  {
+    id: 'compliance',
+    label: 'Compliance',
+    icon: ShieldCheck,
+    roles: ['owner', 'staff', 'instructor', 'learner'],
+    children: [
+      { to: '/licences', label: 'Licence & RTO', icon: FileBadge2, roles: ['owner', 'staff', 'instructor', 'learner'] },
+      { to: '/sharing', label: 'Progress Share', icon: Share2, roles: ['owner', 'staff', 'learner'] },
+      { to: '/reports', label: 'Reports', icon: BarChart3, roles: ['owner', 'staff', 'instructor'] },
+      { to: '/fraud-alerts', label: 'Fraud Alerts', icon: ShieldAlert, roles: ['owner'] },
+    ],
+  },
+  {
+    id: 'settings',
+    label: 'Settings',
+    icon: Settings,
+    to: '/settings',
+    roles: ['owner', 'staff', 'instructor', 'learner'],
+  },
 ];
+
+// Kept for quick header search (all existing routes remain reachable & intact)
+const SEARCHABLE_EXTRA_NAV: NavItem[] = [
+  { to: '/chatbot', label: 'AI Assistant', icon: Bot, roles: ['owner', 'staff'] },
+  { to: '/notifications', label: 'Notifications', icon: Bell, roles: ['owner', 'staff', 'instructor', 'learner'] },
+  { to: '/help', label: 'Help Center', icon: HelpCircle, roles: ['owner', 'staff', 'instructor', 'learner'] },
+];
+
+const isPathInItem = (pathname: string, to: string) =>
+  to === '/' ? pathname === '/' || pathname === '/dashboard' : pathname === to || pathname.startsWith(`${to}/`);
 
 const ROUTE_TITLES: Record<string, { title: string; breadcrumb: string }> = {
   '/': { title: 'Dashboard', breadcrumb: 'Overview' },
@@ -131,6 +201,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -182,7 +253,38 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     };
   }, [profileOpen]);
 
-  const filteredNav = useMemo(() => NAV_ITEMS.filter((i) => i.roles.includes(role)), [role]);
+  const visibleGroups = useMemo(
+    () =>
+      SIDEBAR_GROUPS.filter((g) => g.roles.includes(role))
+        .map((g) => ({
+          ...g,
+          children: g.children?.filter((c) => c.roles.includes(role)),
+        }))
+        .filter((g) => Boolean(g.to) || (g.children && g.children.length > 0)),
+    [role],
+  );
+
+  // Automatically expand the active route's parent group on navigation
+  useEffect(() => {
+    const activeGroup = visibleGroups.find((g) =>
+      g.children?.some((c) => isPathInItem(location.pathname, c.to)),
+    );
+    if (activeGroup) {
+      setOpenGroups((prev) => (prev[activeGroup.id] ? prev : { ...prev, [activeGroup.id]: true }));
+    }
+  }, [location.pathname, visibleGroups]);
+
+  const filteredNav = useMemo(() => {
+    const grouped: NavItem[] = [];
+    for (const g of visibleGroups) {
+      if (g.to) {
+        grouped.push({ to: g.to, label: g.label, icon: g.icon, roles: g.roles });
+      }
+      if (g.children) grouped.push(...g.children);
+    }
+    const extra = SEARCHABLE_EXTRA_NAV.filter((i) => i.roles.includes(role));
+    return [...grouped, ...extra];
+  }, [visibleGroups, role]);
   const visibleNotifications = useMemo(
     () => filterNotificationsForUser(notifications, role, currentUser.id),
     [notifications, role, currentUser.id],
@@ -279,39 +381,118 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         )}
 
-        <nav className="sidebar-scroll flex-1 overflow-y-auto px-2.5 pb-4 space-y-0.5" aria-label="Primary navigation">
-          {filteredNav.map((item) => {
-            const Icon = item.icon;
+        <nav className="sidebar-scroll flex-1 overflow-y-auto px-2.5 pb-4 space-y-1" aria-label="Primary navigation">
+          {visibleGroups.map((group) => {
+            const GroupIcon = group.icon;
+            if (group.to) {
+              return (
+                <NavLink
+                  key={group.id}
+                  to={group.to}
+                  end={group.to === '/'}
+                  onClick={() => setMobileOpen(false)}
+                  title={collapsed && !isMobile ? group.label : undefined}
+                  className={({ isActive }) =>
+                    `group relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition-all duration-150 ${
+                      collapsed && !isMobile ? 'justify-center px-2' : ''
+                    } ${
+                      isActive
+                        ? 'bg-white/14 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]'
+                        : 'text-white/80 hover:bg-white/8 hover:text-white'
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {isActive && (
+                        <span
+                          className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-[#E8B94F]"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <GroupIcon className={`h-[17px] w-[17px] shrink-0 ${isActive ? 'text-[#E8B94F]' : 'text-white/70 group-hover:text-white'}`} />
+                      {(!collapsed || isMobile) && <span className="truncate whitespace-nowrap">{group.label}</span>}
+                    </>
+                  )}
+                </NavLink>
+              );
+            }
+
+            const children = group.children ?? [];
+            const hasActiveChild = children.some((c) => isPathInItem(location.pathname, c.to));
+            const isOpen = Boolean(openGroups[group.id]);
+
             return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                onClick={() => setMobileOpen(false)}
-                title={collapsed && !isMobile ? item.label : undefined}
-                className={({ isActive }) =>
-                  `group relative flex items-center gap-3 rounded-xl px-3 py-1.5 text-[13px] font-medium transition-all duration-150 ${
+              <div key={group.id} className="space-y-0.5">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  title={collapsed && !isMobile ? group.label : undefined}
+                  onClick={() => {
+                    if (collapsed && !isMobile) {
+                      setCollapsed(false);
+                      setOpenGroups((prev) => ({ ...prev, [group.id]: true }));
+                    } else {
+                      setOpenGroups((prev) => ({ ...prev, [group.id]: !prev[group.id] }));
+                    }
+                  }}
+                  className={`group relative flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-[13px] font-medium transition-all duration-150 cursor-pointer ${
                     collapsed && !isMobile ? 'justify-center px-2' : ''
                   } ${
-                    isActive
-                      ? 'bg-white/14 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]'
-                      : 'text-white/75 hover:bg-white/8 hover:text-white'
-                  }`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    {isActive && (
-                      <span
-                        className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-[#E8B94F]"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <Icon className={`h-[17px] w-[17px] shrink-0 ${isActive ? 'text-[#E8B94F]' : 'text-white/70 group-hover:text-white'}`} />
-                    {(!collapsed || isMobile) && <span className="truncate whitespace-nowrap">{item.label}</span>}
-                  </>
+                    hasActiveChild
+                      ? 'bg-white/10 text-white'
+                      : 'text-white/80 hover:bg-white/8 hover:text-white'
+                  }`}
+                >
+                  {hasActiveChild && (
+                    <span
+                      className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-[#E8B94F]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="flex min-w-0 items-center gap-3">
+                    <GroupIcon className={`h-[17px] w-[17px] shrink-0 ${hasActiveChild ? 'text-[#E8B94F]' : 'text-white/70 group-hover:text-white'}`} />
+                    {(!collapsed || isMobile) && <span className="truncate whitespace-nowrap">{group.label}</span>}
+                  </span>
+                  {(!collapsed || isMobile) && (
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 shrink-0 text-white/55 transition-transform duration-150 ${
+                        isOpen ? 'rotate-180 text-white/85' : ''
+                      }`}
+                    />
+                  )}
+                </button>
+
+                {isOpen && (!collapsed || isMobile) && (
+                  <div className="ml-4 space-y-0.5 border-l border-white/12 pl-2.5 pt-0.5 pb-1">
+                    {children.map((item) => {
+                      const ChildIcon = item.icon;
+                      return (
+                        <NavLink
+                          key={item.to}
+                          to={item.to}
+                          end={item.to === '/vehicles'}
+                          onClick={() => setMobileOpen(false)}
+                          className={({ isActive }) =>
+                            `group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium transition-colors ${
+                              isActive
+                                ? 'bg-white/14 text-[#E8B94F]'
+                                : 'text-white/72 hover:bg-white/8 hover:text-white'
+                            }`
+                          }
+                        >
+                          {({ isActive }) => (
+                            <>
+                              <ChildIcon className={`h-[15px] w-[15px] shrink-0 ${isActive ? 'text-[#E8B94F]' : 'text-white/55 group-hover:text-white/90'}`} />
+                              <span className="truncate whitespace-nowrap">{item.label}</span>
+                            </>
+                          )}
+                        </NavLink>
+                      );
+                    })}
+                  </div>
                 )}
-              </NavLink>
+              </div>
             );
           })}
         </nav>

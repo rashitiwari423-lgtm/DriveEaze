@@ -316,8 +316,8 @@ export const VehiclesPage: React.FC = () => {
         }
       />
 
-      {/* KPI Row */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      {/* KPI Row (focused 3 core cards) */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
           label="Total Fleet"
           value={fleetStats.total}
@@ -337,16 +337,6 @@ export const VehiclesPage: React.FC = () => {
           accentColor="text-[#22664E]"
         />
         <StatCard
-          label="Booked"
-          value={fleetStats.booked}
-          format={(n) => String(Math.round(n))}
-          delta="On active lessons"
-          deltaTone="neutral"
-          icon={<RefreshCw className="h-4 w-4" />}
-          accentBg="bg-[#DFECF6]"
-          accentColor="text-[#2C5B7D]"
-        />
-        <StatCard
           label="Maint. / Breakdown"
           value={fleetStats.offline}
           format={(n) => String(Math.round(n))}
@@ -355,20 +345,6 @@ export const VehiclesPage: React.FC = () => {
           icon={<Wrench className="h-4 w-4" />}
           accentBg="bg-[#FCECD2]"
           accentColor="text-[#8F5B0F]"
-        />
-        <StatCard
-          label="Docs Attention"
-          value={fleetStats.docAlerts}
-          format={(n) => String(Math.round(n))}
-          delta={
-            fleetStats.totalExpiredDocs > 0
-              ? `${fleetStats.totalExpiredDocs} expired`
-              : 'Expiring ≤ 30 days'
-          }
-          deltaTone={fleetStats.totalExpiredDocs > 0 ? 'danger' : fleetStats.docAlerts > 0 ? 'warning' : 'success'}
-          icon={<ShieldAlert className="h-4 w-4" />}
-          accentBg="bg-[#FAE2E0]"
-          accentColor="text-[#9C3B36]"
         />
       </div>
 

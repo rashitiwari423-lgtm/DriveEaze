@@ -3,15 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   Calendar,
-  Eye,
+  ChevronDown,
   Pencil,
   Plus,
   Power,
   RefreshCw,
   Search,
-  Star,
+  SlidersHorizontal,
   UserCheck,
-  UserMinus,
   Users,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -43,6 +42,7 @@ import { ApplyLeaveModal } from './ApplyLeaveModal';
 
 type StatusFilter = 'all' | 'Active' | 'On Leave' | 'Inactive';
 type SkillFilter = 'all' | 'Car' | InstructorSkill;
+type ShiftFilter = 'all' | 'Morning' | 'Afternoon' | 'Evening' | 'Full Day';
 type SortOption = 'default' | 'name-asc' | 'exp-desc' | 'learners-desc' | 'rating-desc';
 
 export const InstructorsPage: React.FC = () => {
@@ -59,7 +59,10 @@ export const InstructorsPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [skillFilter, setSkillFilter] = useState<SkillFilter>('all');
+  const [shiftFilter, setShiftFilter] = useState<ShiftFilter>('all');
   const [sortBy, setSortBy] = useState<SortOption>('default');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [leaveFilter, setLeaveFilter] = useState<'all' | LeaveRequest['status']>('all');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -81,13 +84,13 @@ export const InstructorsPage: React.FC = () => {
   const stats = useMemo(() => {
     const active = instructors.filter((i) => i.status === 'Active').length;
     const onLeave = instructors.filter((i) => i.status === 'On Leave').length;
-    const inactive = instructors.filter((i) => i.status === 'Inactive').length;
-    const avgRating =
-      instructors.length > 0
-        ? instructors.reduce((sum, i) => sum + i.rating, 0) / instructors.length
-        : 0;
-    return { total: instructors.length, active, onLeave, inactive, avgRating };
+    return { total: instructors.length, active, onLeave };
   }, [instructors]);
+
+  const activeFilterCount =
+    (statusFilter !== 'all' ? 1 : 0) +
+    (skillFilter !== 'all' ? 1 : 0) +
+    (shiftFilter !== 'all' ? 1 : 0);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -97,6 +100,10 @@ export const InstructorsPage: React.FC = () => {
         if (!getInstructorVehicleCategories(inst).includes('Car')) return false;
       } else if (skillFilter !== 'all') {
         if (!inst.vehicleSkills.includes(skillFilter)) return false;
+      }
+      if (shiftFilter !== 'all') {
+        const shiftText = `${inst.shiftLabel ?? ''} ${summarizeWorkingShift(inst.workingHours)}`.toLowerCase();
+        if (!shiftText.includes(shiftFilter.toLowerCase())) return false;
       }
       if (q) {
         const hay = `${inst.instructorCode ?? ''} ${inst.name} ${inst.email} ${inst.phone} ${inst.licenseId} ${inst.vehicleSkills.join(' ')}`.toLowerCase();
@@ -116,110 +123,62 @@ export const InstructorsPage: React.FC = () => {
       );
     }
     return list;
-  }, [instructors, learners, search, statusFilter, skillFilter, sortBy]);
+  }, [instructors, learners, search, statusFilter, skillFilter, shiftFilter, sortBy]);
 
-  const hasFilters =
-    statusFilter !== 'all' || skillFilter !== 'all' || sortBy !== 'default' || search.trim() !== '';
+  const hasFilters = activeFilterCount > 0 || sortBy !== 'default' || search.trim() !== '';
 
   const columns: DataTableColumn<Instructor>[] = useMemo(
     () => [
       {
-        header: 'ID',
-        accessorKey: 'instructorCode',
-        cell: (i) => (
-          <span className="font-mono text-[11px] font-semibold text-[#5B5560] whitespace-nowrap">
-            {i.instructorCode ?? i.licenseId}
-          </span>
-        ),
-      },
-      {
-        header: 'Photo',
-        id: 'photo',
-        cell: (i) => <Avatar src={i.avatarUrl} name={i.name} size="sm" />,
-      },
-      {
-        header: 'Full Name',
+        header: 'Instructor',
         accessorKey: 'name',
         cell: (i) => (
-          <div className="min-w-[140px]">
-            <div className="text-xs font-bold text-[#29242F] whitespace-nowrap">{i.name}</div>
-            <div className="text-[11px] text-[#77717B] truncate max-w-[165px]">{i.email}</div>
+          <div className="flex items-center gap-2.5 min-w-[160px]">
+            <Avatar src={i.avatarUrl} name={i.name} size="sm" />
+            <span className="text-xs font-bold text-[#29242F] whitespace-nowrap">{i.name}</span>
           </div>
         ),
       },
       {
-        header: 'Phone',
-        accessorKey: 'phone',
-        cell: (i) => (
-          <span className="text-xs text-[#4B4552] tabular-nums whitespace-nowrap">{i.phone}</span>
-        ),
-      },
-      {
-        header: 'Exp.',
-        accessorKey: 'experienceYears',
-        cell: (i) => (
-          <span className="text-xs font-semibold tabular-nums text-[#29242F] whitespace-nowrap">
-            {i.experienceYears} yrs
-          </span>
-        ),
-      },
-      {
-        header: 'Driving Skills',
+        header: 'Skills',
         id: 'skills',
         cell: (i) => {
           const cats = getInstructorVehicleCategories(i);
           return (
-            <div className="max-w-[160px] space-y-0.5">
-              <div className="flex flex-wrap gap-1">
-                {cats.map((c) => (
-                  <span
-                    key={c}
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
-                      c === 'Two-Wheeler'
-                        ? 'bg-[#FCECD2] text-[#8F5B0F]'
-                        : 'bg-[#F2EEF7] text-[#49365F]'
-                    }`}
-                  >
-                    {c}
-                  </span>
-                ))}
-              </div>
-              <div className="text-[10px] text-[#77717B] truncate">
-                {i.vehicleSkills.join(', ')}
-              </div>
+            <div className="flex flex-wrap gap-1">
+              {cats.map((c) => (
+                <span
+                  key={c}
+                  className={`rounded-md px-2 py-0.5 text-[10.5px] font-semibold ${
+                    c === 'Two-Wheeler'
+                      ? 'bg-[#FCECD2] text-[#8F5B0F]'
+                      : 'bg-[#F2EEF7] text-[#49365F]'
+                  }`}
+                >
+                  {c}
+                </span>
+              ))}
             </div>
           );
         },
       },
       {
-        header: 'Working Shift',
+        header: 'Shift',
         id: 'shift',
         cell: (i) => (
-          <div className="whitespace-nowrap">
-            <div className="text-[11px] font-semibold text-[#29242F]">
-              {i.shiftLabel ?? 'Standard'}
-            </div>
-            <div className="text-[10px] text-[#77717B] tabular-nums">
-              {summarizeWorkingShift(i.workingHours)}
-            </div>
-          </div>
+          <span className="text-xs text-[#4B4552] whitespace-nowrap">
+            {i.shiftLabel ?? summarizeWorkingShift(i.workingHours)}
+          </span>
         ),
       },
       {
         header: 'Learners',
         id: 'learners',
-        cell: (i) => {
-          const count = learners.filter((l) => l.instructorId === i.id).length;
-          return (
-            <div className="whitespace-nowrap">
-              <div className="text-xs font-bold tabular-nums text-[#29242F]">{count}</div>
-              <div className="flex items-center gap-0.5 text-[10px] font-semibold text-[#8F5B0F] tabular-nums">
-                <Star className="h-2.5 w-2.5 fill-[#E8B94F] text-[#E8B94F]" />
-                {i.rating.toFixed(1)}
-              </div>
-            </div>
-          );
-        },
+        cell: (i) => (
+          <span className="text-xs font-semibold tabular-nums text-[#29242F]">
+            {learners.filter((l) => l.instructorId === i.id).length}
+          </span>
+        ),
       },
       {
         header: 'Status',
@@ -240,50 +199,76 @@ export const InstructorsPage: React.FC = () => {
       {
         header: 'Actions',
         id: 'actions',
-        cell: (i) => (
-          <div className="flex items-center gap-0.5" onClick={(ev) => ev.stopPropagation()}>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="px-2"
-              aria-label={`View ${i.name}`}
-              title="View profile"
-              onClick={() => navigate(`/instructors/${i.id}`)}
+        cell: (i) => {
+          const menuOpen = openMenuId === i.id;
+          return (
+            <div
+              className="relative flex items-center gap-1.5 whitespace-nowrap"
+              onClick={(ev) => ev.stopPropagation()}
             >
-              <Eye className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="px-2"
-              aria-label={`Edit ${i.name}`}
-              title="Edit instructor"
-              onClick={() => {
-                setEditingInstructor(i);
-                setFormOpen(true);
-              }}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="px-2"
-              aria-label={isInstructorActive(i) ? `Deactivate ${i.name}` : `Activate ${i.name}`}
-              title={isInstructorActive(i) ? 'Mark inactive' : 'Activate instructor'}
-              onClick={() => setStatusTarget(i)}
-            >
-              <Power
-                className={`h-3.5 w-3.5 ${
-                  isInstructorActive(i) ? 'text-[#8F5B0F]' : 'text-[#22664E]'
-                }`}
-              />
-            </Button>
-          </div>
-        ),
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => navigate(`/instructors/${i.id}`)}
+              >
+                View
+              </Button>
+              <div className="relative">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`More actions for ${i.name}`}
+                  onClick={() => setOpenMenuId(menuOpen ? null : i.id)}
+                >
+                  More <ChevronDown className="h-3.5 w-3.5" />
+                </Button>
+                {menuOpen && (
+                  <div className="absolute right-0 mt-1 w-40 rounded-xl border border-[#EAE5DC] bg-white p-1 shadow-lg z-30">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenuId(null);
+                        setEditingInstructor(i);
+                        setFormOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#29242F] hover:bg-[#FAF7ED] cursor-pointer"
+                    >
+                      <Pencil className="h-3.5 w-3.5 text-[#5B5560]" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenuId(null);
+                        setLeaveOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#29242F] hover:bg-[#FAF7ED] cursor-pointer"
+                    >
+                      <Calendar className="h-3.5 w-3.5 text-[#5B5560]" /> Apply Leave
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenuId(null);
+                        setStatusTarget(i);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#29242F] hover:bg-[#FAF7ED] cursor-pointer"
+                    >
+                      <Power
+                        className={`h-3.5 w-3.5 ${
+                          isInstructorActive(i) ? 'text-[#8F5B0F]' : 'text-[#22664E]'
+                        }`}
+                      />
+                      {isInstructorActive(i) ? 'Deactivate' : 'Activate'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        },
       },
     ],
-    [learners, navigate],
+    [learners, navigate, openMenuId],
   );
 
   const visibleLeaves = useMemo(
@@ -304,33 +289,25 @@ export const InstructorsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" onClick={() => openMenuId && setOpenMenuId(null)}>
       <PageHeader
-        title="Instructor Directory"
-        subtitle="Manage driving coaches, Car & Two-Wheeler qualifications, weekly shifts, schedules, and leave approvals."
+        title="Instructors"
+        subtitle="Manage driving coaches, skills, shifts, and leave."
         actions={
-          <>
-            <Button variant="secondary" onClick={handleRefresh} aria-label="Refresh instructors">
-              <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} /> Refresh
-            </Button>
-            <Button variant="secondary" onClick={() => setLeaveOpen(true)}>
-              <Calendar className="h-4 w-4" /> Apply Leave
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setEditingInstructor(null);
-                setFormOpen(true);
-              }}
-            >
-              <Plus className="h-4 w-4" /> Add Instructor
-            </Button>
-          </>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setEditingInstructor(null);
+              setFormOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" /> Add Instructor
+          </Button>
         }
       />
 
-      {/* KPI Row */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      {/* Focused 3-Card Summary Row */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
           label="Total Instructors"
           value={stats.total}
@@ -352,40 +329,10 @@ export const InstructorsPage: React.FC = () => {
           accentBg="bg-[#FCECD2]"
           accentColor="text-[#8F5B0F]"
         />
-        <StatCard
-          label="Inactive"
-          value={stats.inactive}
-          icon={<UserMinus className="h-4 w-4" />}
-          accentBg="bg-[#EFEAE0]"
-          accentColor="text-[#5B5560]"
-        />
-        <div className="col-span-2 lg:col-span-1 grid">
-          <StatCard
-            label="Avg. Rating"
-            value={Math.round(stats.avgRating * 10)}
-            format={(n) => (Math.round(n) / 10).toFixed(1)}
-            icon={<Star className="h-4 w-4" />}
-            accentBg="bg-[#FCECD2]"
-            accentColor="text-[#8F5B0F]"
-          />
-        </div>
       </div>
 
-      {/* Filter Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs
-          active={statusFilter}
-          onChange={(id) => setStatusFilter(id as StatusFilter)}
-          tabs={[
-            { id: 'all', label: 'All', count: stats.total },
-            { id: 'Active', label: 'Active', count: stats.active },
-            { id: 'On Leave', label: 'On Leave', count: stats.onLeave },
-            { id: 'Inactive', label: 'Inactive', count: stats.inactive },
-          ]}
-        />
-      </div>
-
-      <Card className="p-3.5">
+      {/* Single Compact Search + Filters + Sort Toolbar */}
+      <Card className="p-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9B9699]" />
@@ -394,30 +341,93 @@ export const InstructorsPage: React.FC = () => {
               aria-label="Search instructors"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, ID, phone, licence, or skill..."
+              placeholder="Search instructors..."
               className="w-full rounded-xl border border-[#EAE5DC] bg-[#FAF7ED] py-2 pl-9 pr-3 text-xs text-[#29242F] placeholder:text-[#9B9699] focus:border-[#49365F] focus:bg-white focus:outline-none"
             />
           </div>
 
-          <select
-            aria-label="Filter by driving skill"
-            value={skillFilter}
-            onChange={(e) => setSkillFilter(e.target.value as SkillFilter)}
-            className="rounded-xl border border-[#EAE5DC] bg-white px-3 py-2 text-xs text-[#29242F] focus:border-[#49365F] focus:outline-none"
-          >
-            <option value="all">All Skills</option>
-            <option value="Car">Car (Any)</option>
-            <option value="Two-Wheeler">Two-Wheeler</option>
-            <option value="Automatic">Automatic</option>
-            <option value="Manual">Manual</option>
-            <option value="Dual-Control EV">Dual-Control EV</option>
-          </select>
+          <div className="relative">
+            <Button
+              size="sm"
+              variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
+              onClick={() => setFiltersOpen((v) => !v)}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+              <ChevronDown className="h-3.5 w-3.5" />
+            </Button>
+            {filtersOpen && (
+              <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-[#EAE5DC] bg-white p-4 shadow-xl space-y-3 z-30">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-[#5B5560]">Status</label>
+                  <select
+                    aria-label="Filter by status"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                    className="w-full rounded-xl border border-[#EAE5DC] bg-[#FAF7ED] px-2.5 py-1.5 text-xs text-[#29242F] focus:border-[#49365F] focus:outline-none"
+                  >
+                    <option value="all">All Statuses</option>
+                    <option value="Active">Active</option>
+                    <option value="On Leave">On Leave</option>
+                    <option value="Inactive">Inactive</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-[#5B5560]">Skill</label>
+                  <select
+                    aria-label="Filter by driving skill"
+                    value={skillFilter}
+                    onChange={(e) => setSkillFilter(e.target.value as SkillFilter)}
+                    className="w-full rounded-xl border border-[#EAE5DC] bg-[#FAF7ED] px-2.5 py-1.5 text-xs text-[#29242F] focus:border-[#49365F] focus:outline-none"
+                  >
+                    <option value="all">All Skills</option>
+                    <option value="Car">Car (Any)</option>
+                    <option value="Two-Wheeler">Two-Wheeler</option>
+                    <option value="Automatic">Automatic</option>
+                    <option value="Manual">Manual</option>
+                    <option value="Dual-Control EV">Dual-Control EV</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-[#5B5560]">Shift</label>
+                  <select
+                    aria-label="Filter by shift"
+                    value={shiftFilter}
+                    onChange={(e) => setShiftFilter(e.target.value as ShiftFilter)}
+                    className="w-full rounded-xl border border-[#EAE5DC] bg-[#FAF7ED] px-2.5 py-1.5 text-xs text-[#29242F] focus:border-[#49365F] focus:outline-none"
+                  >
+                    <option value="all">All Shifts</option>
+                    <option value="Morning">Morning</option>
+                    <option value="Afternoon">Afternoon</option>
+                    <option value="Evening">Evening</option>
+                    <option value="Full Day">Full Day</option>
+                  </select>
+                </div>
+                <div className="flex justify-between pt-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setStatusFilter('all');
+                      setSkillFilter('all');
+                      setShiftFilter('all');
+                    }}
+                  >
+                    Reset
+                  </Button>
+                  <Button size="sm" variant="primary" onClick={() => setFiltersOpen(false)}>
+                    Done
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
 
           <select
             aria-label="Sort instructors"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
-            className="rounded-xl border border-[#EAE5DC] bg-white px-3 py-2 text-xs text-[#29242F] focus:border-[#49365F] focus:outline-none"
+            className="h-8 rounded-xl border border-[#EAE5DC] bg-white px-2.5 text-xs text-[#29242F] focus:border-[#49365F] focus:outline-none"
           >
             <option value="default">Sort: Featured</option>
             <option value="name-asc">Name (A–Z)</option>
@@ -426,23 +436,35 @@ export const InstructorsPage: React.FC = () => {
             <option value="rating-desc">Highest Rated</option>
           </select>
 
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={!hasFilters}
-            onClick={() => {
-              setSearch('');
-              setStatusFilter('all');
-              setSkillFilter('all');
-              setSortBy('default');
-            }}
+          <button
+            type="button"
+            onClick={handleRefresh}
+            aria-label="Refresh instructors"
+            title="Refresh"
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#EAE5DC] bg-white text-[#5B5560] hover:bg-[#FAF7ED] cursor-pointer"
           >
-            Clear
-          </Button>
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+          </button>
+
+          {hasFilters && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setSearch('');
+                setStatusFilter('all');
+                setSkillFilter('all');
+                setShiftFilter('all');
+                setSortBy('default');
+              }}
+            >
+              Clear
+            </Button>
+          )}
         </div>
       </Card>
 
-      {/* Instructor Directory Table */}
+      {/* Clean Instructor Table */}
       {isRefreshing ? (
         <Card>
           <SkeletonRows count={5} />
@@ -451,25 +473,23 @@ export const InstructorsPage: React.FC = () => {
         <DataTable
           data={filtered}
           columns={columns}
-          pageSize={6}
+          pageSize={8}
           emptyTitle="No instructors found"
           emptyDescription="Try clearing your filters or add a new driving instructor to get started."
           onRowClick={(i) => navigate(`/instructors/${i.id}`)}
         />
       )}
 
-      {/* Leave Management Queue */}
+      {/* Compact Leave Management Section */}
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-bold text-[#29242F]">
-              Leave Requests & Approval Queue
-            </h2>
+            <h2 className="font-display text-base font-bold text-[#29242F]">Leave Requests</h2>
             <p className="text-xs text-[#77717B]">
-              Approving leave automatically checks for overlapping lesson bookings before updating schedules.
+              Approving leave automatically checks for overlapping lesson bookings.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Tabs
               active={leaveFilter}
               onChange={(id) => setLeaveFilter(id as 'all' | LeaveRequest['status'])}
@@ -487,6 +507,9 @@ export const InstructorsPage: React.FC = () => {
                 },
               ]}
             />
+            <Button size="sm" variant="secondary" onClick={() => setLeaveOpen(true)}>
+              <Calendar className="h-3.5 w-3.5" /> Apply Leave
+            </Button>
           </div>
         </div>
 
@@ -599,7 +622,7 @@ export const InstructorsPage: React.FC = () => {
         confirmLabel={
           statusTarget && isInstructorActive(statusTarget) ? 'Deactivate' : 'Activate'
         }
-        tone={statusTarget && isInstructorActive(statusTarget) ? 'primary' : 'primary'}
+        tone="primary"
         onConfirm={() => {
           if (!statusTarget) return;
           toggleInstructorStatus(

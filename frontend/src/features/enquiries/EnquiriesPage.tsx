@@ -239,31 +239,20 @@ export const EnquiriesPage: React.FC = () => {
         title="Enquiry Management"
         subtitle="Track prospective learners from initial contact and follow-up to trial booking and enrollment."
         actions={
-          <>
-            <Button
-              variant="secondary"
-              onClick={handleRefresh}
-              aria-label="Refresh enquiries"
-              disabled={isLoading}
-            >
-              <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setEditingEnquiry(null);
-                setFormOpen(true);
-              }}
-            >
-              <Plus className="h-4 w-4" /> Add Enquiry
-            </Button>
-          </>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setEditingEnquiry(null);
+              setFormOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" /> Add Enquiry
+          </Button>
         }
       />
 
-      {/* Summary KPI Row */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      {/* Focused 3-Card Summary Row */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
           label="Total Enquiries"
           value={counts.total}
@@ -279,13 +268,6 @@ export const EnquiriesPage: React.FC = () => {
           accentColor="text-[#2C5B7D]"
         />
         <StatCard
-          label="Trials Scheduled"
-          value={counts.trials}
-          icon={<CalendarClock className="h-4 w-4" />}
-          accentBg="bg-[#EDE6F5]"
-          accentColor="text-[#49365F]"
-        />
-        <StatCard
           label="Follow-ups Due"
           value={counts.due}
           delta={counts.due > 0 ? 'Needs action' : 'All caught up'}
@@ -294,15 +276,6 @@ export const EnquiriesPage: React.FC = () => {
           accentBg="bg-[#FCECD2]"
           accentColor="text-[#8F5B0F]"
         />
-        <div className="col-span-2 lg:col-span-1 grid">
-          <StatCard
-            label="Enrolled"
-            value={counts.enrolled}
-            icon={<UserCheck className="h-4 w-4" />}
-            accentBg="bg-[#DFF2EB]"
-            accentColor="text-[#22664E]"
-          />
-        </div>
       </div>
 
       {loadError && (

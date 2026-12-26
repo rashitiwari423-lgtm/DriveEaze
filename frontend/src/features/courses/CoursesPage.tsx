@@ -299,31 +299,20 @@ export const CoursesPage: React.FC = () => {
         title="Course Management"
         subtitle="Manage driving programs, pricing snapshots, lesson structure, and active enrollment availability."
         actions={
-          <>
-            <Button
-              variant="secondary"
-              onClick={handleRefresh}
-              disabled={isLoading}
-              aria-label="Refresh courses"
-            >
-              <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setEditingCourse(null);
-                setFormOpen(true);
-              }}
-            >
-              <Plus className="h-4 w-4" /> Add Course
-            </Button>
-          </>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setEditingCourse(null);
+              setFormOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" /> Add Course
+          </Button>
         }
       />
 
-      {/* KPI Row */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      {/* Focused 3-Card Summary Row */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
           label="Total Courses"
           value={stats.total}
@@ -339,29 +328,12 @@ export const CoursesPage: React.FC = () => {
           accentColor="text-[#22664E]"
         />
         <StatCard
-          label="Inactive"
-          value={stats.inactive}
-          icon={<PauseCircle className="h-4 w-4" />}
-          accentBg="bg-[#F3EFE6]"
-          accentColor="text-[#5B5560]"
-        />
-        <StatCard
           label="Total Enrolled"
           value={stats.totalEnrolled}
           icon={<Users className="h-4 w-4" />}
           accentBg="bg-[#DFECF6]"
           accentColor="text-[#2C5B7D]"
         />
-        <div className="col-span-2 lg:col-span-1 grid">
-          <StatCard
-            label="Avg. Package Fee"
-            value={stats.avgFee}
-            format={(n) => formatCourseFee(Math.round(n), { currency: 'INR' })}
-            icon={<IndianRupee className="h-4 w-4" />}
-            accentBg="bg-[#FCECD2]"
-            accentColor="text-[#8F5B0F]"
-          />
-        </div>
       </div>
 
       {loadError && (
