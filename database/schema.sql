@@ -1,0 +1,2 @@
+-- Placeholder for MySQL database schema definitions.
+-- Tables and constraints will be authored in the database design phase.

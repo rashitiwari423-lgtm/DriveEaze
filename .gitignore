@@ -1,0 +1,34 @@
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Frontend (Node / React)
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+*.log
+npm-debug.log*
+
+# Backend (Java / Maven / Spring Boot)
+backend/target/
+*.jar
+*.war
+*.class
+.mvn/timing.properties
+
+# Database / Docker volumes
+*.sql.bak
+.docker/
+
+# IDEs & Editors
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS files
+.DS_Store
+Thumbs.db

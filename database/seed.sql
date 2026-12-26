@@ -1,0 +1,2 @@
+-- Placeholder for MySQL seed data scripts.
+-- Initial seed records will be added after schema design is approved.
