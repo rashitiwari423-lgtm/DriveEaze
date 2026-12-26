@@ -13,6 +13,7 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 
 /**
  * Date-based instructor unavailability/leave block preventing lesson scheduling.
@@ -31,6 +32,12 @@ public class InstructorLeave {
 
     @Column(name = "leave_date", nullable = false)
     private LocalDate date;
+
+    @Column(name = "start_time")
+    private LocalTime startTime;
+
+    @Column(name = "end_time")
+    private LocalTime endTime;
 
     @Column(name = "reason", length = 255)
     private String reason;
@@ -102,5 +109,21 @@ public class InstructorLeave {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public LocalTime getStartTime() {
+        return startTime;
+    }
+
+    public void setStartTime(LocalTime startTime) {
+        this.startTime = startTime;
+    }
+
+    public LocalTime getEndTime() {
+        return endTime;
+    }
+
+    public void setEndTime(LocalTime endTime) {
+        this.endTime = endTime;
     }
 }

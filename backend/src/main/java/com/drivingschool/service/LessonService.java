@@ -472,6 +472,12 @@ public class LessonService {
             );
         }
 
+        if (vehicle.hasExpiredDocumentOn(lessonDate)) {
+            throw new BusinessRuleException(
+                    "Vehicle " + vehicle.getVehicleNumber() + " has an expired compliance document on " + lessonDate
+            );
+        }
+
         LocalDateTime lessonStartDt = LocalDateTime.of(lessonDate, startTime);
         LocalDateTime lessonEndDt = LocalDateTime.of(lessonDate, endTime);
         if (maintenanceRepository.existsOverlappingMaintenance(

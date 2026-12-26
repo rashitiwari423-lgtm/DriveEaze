@@ -25,4 +25,12 @@ public final class TextNormalizer {
         String trimmed = trimToNull(email);
         return trimmed == null ? null : trimmed.toLowerCase();
     }
+
+    public static String normalizeVehicleNumber(String vehicleNumber) {
+        if (vehicleNumber == null) {
+            return null;
+        }
+        String compact = vehicleNumber.replaceAll("\\s+", "").toUpperCase();
+        return compact.isEmpty() ? null : compact;
+    }
 }

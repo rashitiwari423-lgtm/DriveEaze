@@ -94,6 +94,12 @@
 ### 5.7 Safe `409 Conflict` Exception Mapping (`f5d8985`)
 - `PessimisticLockingFailureException`, `OptimisticLockingFailureException`, and `DataIntegrityViolationException` are mapped in `GlobalExceptionHandler` to clean `409 Conflict` JSON with **zero SQL or stack trace leakage**.
 
+### 5.8 Additional Phase 3 Service Guards
+- **Vehicle number normalization:** `TextNormalizer.normalizeVehicleNumber()` strips internal whitespace and uppercases (`"MH 12 AB 1234"` → `"MH12AB1234"`).
+- **Expired vehicle documents:** `Vehicle.hasExpiredDocumentOn(lessonDate)` blocks scheduling when any non-null registration/insurance/fitness/PUC expiry date is before `lessonDate`.
+- **Instructor user link:** `InstructorService.requireInstructorUser()` requires role `INSTRUCTOR` **and** `user.isActive() == true`.
+- **Availability overlap & soft deactivate:** `InstructorAvailabilityService` checks `existsOverlappingWindow(...)` on add/update and sets `active = false` instead of hard-deleting availability/leave rows.
+
 ### 5.8 Existing DB After `V202612261430` Edit
 - Because Rashi updated `V202612261430` collation in `b37e33c`, anyone who already executed the old checksum locally must recreate their local dev DB or run `flyway repair` once.
 

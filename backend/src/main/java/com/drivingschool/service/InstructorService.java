@@ -149,6 +149,9 @@ public class InstructorService {
         if (user.getRole() != Role.INSTRUCTOR) {
             throw new BusinessRuleException("Only users with INSTRUCTOR role can be linked to an instructor.");
         }
+        if (!user.isActive()) {
+            throw new BusinessRuleException("Only ACTIVE user accounts can be linked to an instructor profile.");
+        }
         return user;
     }
 }

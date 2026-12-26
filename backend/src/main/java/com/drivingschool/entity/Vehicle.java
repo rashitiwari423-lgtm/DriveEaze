@@ -12,6 +12,7 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.time.LocalDate;
 
 /**
  * Driving-school training vehicle entity.
@@ -27,8 +28,14 @@ public class Vehicle {
     @Column(name = "vehicle_number", nullable = false, unique = true, length = 30)
     private String vehicleNumber;
 
+    @Column(name = "make", length = 80)
+    private String make;
+
     @Column(name = "model", nullable = false, length = 120)
     private String model;
+
+    @Column(name = "manufacture_year")
+    private Integer manufactureYear;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "vehicle_type", nullable = false, length = 20)
@@ -37,9 +44,24 @@ public class Vehicle {
     @Column(name = "fuel_type", nullable = false, length = 30)
     private String fuelType;
 
+    @Column(name = "transmission", length = 20)
+    private String transmission;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private VehicleStatus status = VehicleStatus.AVAILABLE;
+
+    @Column(name = "registration_expiry_date")
+    private LocalDate registrationExpiryDate;
+
+    @Column(name = "insurance_expiry_date")
+    private LocalDate insuranceExpiryDate;
+
+    @Column(name = "fitness_expiry_date")
+    private LocalDate fitnessExpiryDate;
+
+    @Column(name = "puc_expiry_date")
+    private LocalDate pucExpiryDate;
 
     @Column(name = "active", nullable = false)
     private boolean active = true;
@@ -132,5 +154,68 @@ public class Vehicle {
 
     public Long getVersion() {
         return version;
+    }
+
+    public String getMake() {
+        return make;
+    }
+
+    public void setMake(String make) {
+        this.make = make;
+    }
+
+    public Integer getManufactureYear() {
+        return manufactureYear;
+    }
+
+    public void setManufactureYear(Integer manufactureYear) {
+        this.manufactureYear = manufactureYear;
+    }
+
+    public String getTransmission() {
+        return transmission;
+    }
+
+    public void setTransmission(String transmission) {
+        this.transmission = transmission;
+    }
+
+    public LocalDate getRegistrationExpiryDate() {
+        return registrationExpiryDate;
+    }
+
+    public void setRegistrationExpiryDate(LocalDate registrationExpiryDate) {
+        this.registrationExpiryDate = registrationExpiryDate;
+    }
+
+    public LocalDate getInsuranceExpiryDate() {
+        return insuranceExpiryDate;
+    }
+
+    public void setInsuranceExpiryDate(LocalDate insuranceExpiryDate) {
+        this.insuranceExpiryDate = insuranceExpiryDate;
+    }
+
+    public LocalDate getFitnessExpiryDate() {
+        return fitnessExpiryDate;
+    }
+
+    public void setFitnessExpiryDate(LocalDate fitnessExpiryDate) {
+        this.fitnessExpiryDate = fitnessExpiryDate;
+    }
+
+    public LocalDate getPucExpiryDate() {
+        return pucExpiryDate;
+    }
+
+    public void setPucExpiryDate(LocalDate pucExpiryDate) {
+        this.pucExpiryDate = pucExpiryDate;
+    }
+
+    public boolean hasExpiredDocumentOn(LocalDate date) {
+        return (registrationExpiryDate != null && registrationExpiryDate.isBefore(date))
+                || (insuranceExpiryDate != null && insuranceExpiryDate.isBefore(date))
+                || (fitnessExpiryDate != null && fitnessExpiryDate.isBefore(date))
+                || (pucExpiryDate != null && pucExpiryDate.isBefore(date));
     }
 }

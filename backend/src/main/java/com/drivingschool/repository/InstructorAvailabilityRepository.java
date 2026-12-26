@@ -34,4 +34,20 @@ public interface InstructorAvailabilityRepository extends JpaRepository<Instruct
             @Param("slotStart") LocalTime slotStart,
             @Param("slotEnd") LocalTime slotEnd
     );
+    @Query("""
+            SELECT COUNT(a) > 0 FROM InstructorAvailability a
+            WHERE a.instructor.id = :instructorId
+              AND a.dayOfWeek = :dayOfWeek
+              AND a.active = true
+              AND (:excludeId IS NULL OR a.id <> :excludeId)
+              AND a.startTime < :newEnd
+              AND a.endTime > :newStart
+            """)
+    boolean existsOverlappingWindow(
+            @Param("instructorId") Long instructorId,
+            @Param("dayOfWeek") DayOfWeek dayOfWeek,
+            @Param("newStart") LocalTime newStart,
+            @Param("newEnd") LocalTime newEnd,
+            @Param("excludeId") Long excludeId
+    );
 }

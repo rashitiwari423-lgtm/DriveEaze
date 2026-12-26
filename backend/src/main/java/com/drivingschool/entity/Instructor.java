@@ -17,6 +17,7 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -38,6 +39,12 @@ public class Instructor {
     @Column(name = "employee_code", nullable = false, unique = true, length = 40)
     private String employeeCode;
 
+    @Column(name = "licence_number", length = 50)
+    private String licenceNumber;
+
+    @Column(name = "licence_expiry_date")
+    private LocalDate licenceExpiryDate;
+
     @Column(name = "full_name", nullable = false, length = 120)
     private String fullName;
 
@@ -46,6 +53,9 @@ public class Instructor {
 
     @Column(name = "experience_years", nullable = false)
     private int experienceYears = 0;
+
+    @Column(name = "joining_date")
+    private LocalDate joiningDate;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
@@ -60,6 +70,9 @@ public class Instructor {
 
     @Column(name = "preferred_shift", length = 60)
     private String preferredShift;
+
+    @Column(name = "notes", length = 500)
+    private String notes;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "instructor_skills", joinColumns = @JoinColumn(name = "instructor_id"))
@@ -175,5 +188,37 @@ public class Instructor {
 
     public Long getVersion() {
         return version;
+    }
+
+    public String getLicenceNumber() {
+        return licenceNumber;
+    }
+
+    public void setLicenceNumber(String licenceNumber) {
+        this.licenceNumber = licenceNumber;
+    }
+
+    public LocalDate getLicenceExpiryDate() {
+        return licenceExpiryDate;
+    }
+
+    public void setLicenceExpiryDate(LocalDate licenceExpiryDate) {
+        this.licenceExpiryDate = licenceExpiryDate;
+    }
+
+    public LocalDate getJoiningDate() {
+        return joiningDate;
+    }
+
+    public void setJoiningDate(LocalDate joiningDate) {
+        this.joiningDate = joiningDate;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
     }
 }

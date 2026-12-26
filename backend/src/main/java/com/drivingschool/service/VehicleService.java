@@ -56,7 +56,7 @@ public class VehicleService {
 
     @Transactional
     public VehicleResponse createVehicle(CreateVehicleRequest request) {
-        String vehicleNumber = request.vehicleNumber().trim().toUpperCase();
+        String vehicleNumber = TextNormalizer.normalizeVehicleNumber(request.vehicleNumber());
         if (vehicleRepository.existsByVehicleNumberIgnoreCase(vehicleNumber)) {
             throw new DuplicateRecordException("A vehicle with this registration number already exists.");
         }
@@ -88,7 +88,7 @@ public class VehicleService {
     @Transactional
     public VehicleResponse updateVehicle(Long id, UpdateVehicleRequest request) {
         Vehicle vehicle = requireVehicle(id);
-        String vehicleNumber = request.vehicleNumber().trim().toUpperCase();
+        String vehicleNumber = TextNormalizer.normalizeVehicleNumber(request.vehicleNumber());
 
         if (!vehicle.getVehicleNumber().equalsIgnoreCase(vehicleNumber)
                 && vehicleRepository.existsByVehicleNumberIgnoreCase(vehicleNumber)) {

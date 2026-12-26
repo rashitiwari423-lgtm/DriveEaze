@@ -64,12 +64,25 @@ public class InstructorAvailabilityService {
         SchedulingRules.validateWithinSchoolHours(request.startTime(), request.endTime());
         Instructor instructor = instructorService.requireInstructor(instructorId);
 
+        boolean active = request.active() == null || request.active();
+        if (active && availabilityRepository.existsOverlappingWindow(
+                instructorId,
+                request.dayOfWeek(),
+                request.startTime(),
+                request.endTime(),
+                null
+        )) {
+            throw new DuplicateRecordException(
+                    "Availability window overlaps an existing active window for " + request.dayOfWeek()
+            );
+        }
+
         InstructorAvailability availability = new InstructorAvailability();
         availability.setInstructor(instructor);
         availability.setDayOfWeek(request.dayOfWeek());
         availability.setStartTime(request.startTime());
         availability.setEndTime(request.endTime());
-        availability.setActive(request.active() == null || request.active());
+        availability.setActive(active);
 
         return instructorMapper.toAvailabilityResponse(availabilityRepository.save(availability));
     }
@@ -92,6 +105,19 @@ public class InstructorAvailabilityService {
             throw new BusinessRuleException("Availability window does not belong to instructor " + instructorId);
         }
 
+        boolean effectiveActive = request.active() != null ? request.active() : availability.isActive();
+        if (effectiveActive && availabilityRepository.existsOverlappingWindow(
+                instructorId,
+                request.dayOfWeek(),
+                request.startTime(),
+                request.endTime(),
+                availabilityId
+        )) {
+            throw new DuplicateRecordException(
+                    "Availability window overlaps an existing active window for " + request.dayOfWeek()
+            );
+        }
+
         availability.setDayOfWeek(request.dayOfWeek());
         availability.setStartTime(request.startTime());
         availability.setEndTime(request.endTime());
@@ -112,7 +138,9 @@ public class InstructorAvailabilityService {
         if (!availability.getInstructor().getId().equals(instructorId)) {
             throw new BusinessRuleException("Availability window does not belong to instructor " + instructorId);
         }
-        availabilityRepository.delete(availability);
+        // Soft-deactivate instead of hard delete to preserve historical scheduling references.
+        availability.setActive(false);
+        availabilityRepository.save(availability);
     }
 
     @Transactional(readOnly = true)
@@ -151,6 +179,8 @@ public class InstructorAvailabilityService {
         if (!leave.getInstructor().getId().equals(instructorId)) {
             throw new BusinessRuleException("Leave record does not belong to instructor " + instructorId);
         }
-        leaveRepository.delete(leave);
+        // Soft-deactivate instead of hard delete to preserve historical leave records.
+        leave.setActive(false);
+        leaveRepository.save(leave);
     }
 }
