@@ -42,6 +42,7 @@ public class LessonProgressService {
     private final LearnerService learnerService;
     private final LearnerAccessPolicy learnerAccessPolicy;
     private final ProgressMapper progressMapper;
+    private final FraudAlertService fraudAlertService;
 
     public LessonProgressService(
             LessonProgressRepository progressRepository,
@@ -50,7 +51,8 @@ public class LessonProgressService {
             SkillProgressService skillProgressService,
             LearnerService learnerService,
             LearnerAccessPolicy learnerAccessPolicy,
-            ProgressMapper progressMapper
+            ProgressMapper progressMapper,
+            FraudAlertService fraudAlertService
     ) {
         this.progressRepository = progressRepository;
         this.lessonRepository = lessonRepository;
@@ -59,6 +61,7 @@ public class LessonProgressService {
         this.learnerService = learnerService;
         this.learnerAccessPolicy = learnerAccessPolicy;
         this.progressMapper = progressMapper;
+        this.fraudAlertService = fraudAlertService;
     }
 
     @Transactional
@@ -96,6 +99,7 @@ public class LessonProgressService {
         LessonProgress saved = progressRepository.save(progress);
         syncLessonCompletionAndEnrollment(lesson, null, request.attendanceStatus());
         triggerSkillUpdatesIfAttended(lesson, saved);
+        fraudAlertService.checkLearnerDayAndOverlap(lesson.getLearner().getId(), lesson.getLessonDate());
 
         return progressMapper.toLessonProgressResponse(saved);
     }
@@ -127,6 +131,7 @@ public class LessonProgressService {
         LessonProgress saved = progressRepository.save(progress);
         syncLessonCompletionAndEnrollment(lesson, previousAttendance, request.attendanceStatus());
         triggerSkillUpdatesIfAttended(lesson, saved);
+        fraudAlertService.checkLearnerDayAndOverlap(lesson.getLearner().getId(), lesson.getLessonDate());
 
         return progressMapper.toLessonProgressResponse(saved);
     }

@@ -4,6 +4,7 @@ import com.drivingschool.dto.CreateLessonRequest;
 import com.drivingschool.dto.LessonResponse;
 import com.drivingschool.dto.RescheduleLessonRequest;
 import com.drivingschool.dto.UpdateLessonRequest;
+import com.drivingschool.entity.AuditAction;
 import com.drivingschool.entity.Course;
 import com.drivingschool.entity.Enrollment;
 import com.drivingschool.entity.EnrollmentStatus;
@@ -57,6 +58,8 @@ public class LessonService {
     private final InstructorService instructorService;
     private final VehicleService vehicleService;
     private final LessonMapper lessonMapper;
+    private final AuditLogService auditLogService;
+    private final FraudAlertService fraudAlertService;
 
     public LessonService(
             LessonRepository lessonRepository,
@@ -69,7 +72,9 @@ public class LessonService {
             LearnerService learnerService,
             InstructorService instructorService,
             VehicleService vehicleService,
-            LessonMapper lessonMapper
+            LessonMapper lessonMapper,
+            AuditLogService auditLogService,
+            FraudAlertService fraudAlertService
     ) {
         this.lessonRepository = lessonRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -82,6 +87,8 @@ public class LessonService {
         this.instructorService = instructorService;
         this.vehicleService = vehicleService;
         this.lessonMapper = lessonMapper;
+        this.auditLogService = auditLogService;
+        this.fraudAlertService = fraudAlertService;
     }
 
     @Transactional
@@ -129,7 +136,13 @@ public class LessonService {
         lesson.setPickupLocation(TextNormalizer.trimToNull(request.pickupLocation()));
         lesson.setNotes(TextNormalizer.trimToNull(request.notes()));
 
-        return lessonMapper.toResponse(lessonRepository.save(lesson));
+        Lesson saved = lessonRepository.save(lesson);
+        auditLogService.recordAction(
+                actor, AuditAction.LESSON_MODIFIED, "LESSON", saved.getId(), saved,
+                null, null, null, "Lesson details updated"
+        );
+        fraudAlertService.checkLessonActivity(saved);
+        return lessonMapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -198,7 +211,13 @@ public class LessonService {
         lesson.setPickupLocation(TextNormalizer.trimToNull(request.pickupLocation()));
         lesson.setNotes(TextNormalizer.trimToNull(request.notes()));
 
-        return lessonMapper.toResponse(lessonRepository.save(lesson));
+        Lesson saved = lessonRepository.save(lesson);
+        auditLogService.recordAction(
+                actor, AuditAction.LESSON_MODIFIED, "LESSON", saved.getId(), saved,
+                null, null, null, "Lesson details updated"
+        );
+        fraudAlertService.checkLessonActivity(saved);
+        return lessonMapper.toResponse(saved);
     }
 
     @Transactional
@@ -259,7 +278,13 @@ public class LessonService {
             lesson.setNotes(TextNormalizer.trimToNull(request.notes()));
         }
 
-        return lessonMapper.toResponse(lessonRepository.save(lesson));
+        Lesson saved = lessonRepository.save(lesson);
+        auditLogService.recordAction(
+                actor, AuditAction.LESSON_MODIFIED, "LESSON", saved.getId(), saved,
+                null, null, null, "Lesson rescheduled"
+        );
+        fraudAlertService.checkLessonActivity(saved);
+        return lessonMapper.toResponse(saved);
     }
 
     @Transactional

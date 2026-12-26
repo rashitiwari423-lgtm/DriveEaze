@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS fraud_alerts (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    learner_id BIGINT NULL,
+    lesson_id BIGINT NULL,
+    alert_date DATE NULL,
+    type VARCHAR(40) NOT NULL,
+    message VARCHAR(500) NOT NULL,
+    severity VARCHAR(20) NOT NULL,
+    status VARCHAR(20) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_at TIMESTAMP NULL,
+    resolved_by_user_id BIGINT NULL,
+    CONSTRAINT fk_fa_learner FOREIGN KEY (learner_id) REFERENCES learners (id),
+    CONSTRAINT fk_fa_lesson FOREIGN KEY (lesson_id) REFERENCES lessons (id),
+    CONSTRAINT fk_fa_resolved_by FOREIGN KEY (resolved_by_user_id) REFERENCES users (id),
+    CONSTRAINT chk_fa_type CHECK (type IN ('TOO_MANY_LESSONS', 'OVERLAPPING_LESSONS', 'MISSING_PROGRESS', 'SUSPICIOUS_MODIFICATION')),
+    CONSTRAINT chk_fa_severity CHECK (severity IN ('LOW', 'MEDIUM', 'HIGH')),
+    CONSTRAINT chk_fa_status CHECK (status IN ('OPEN', 'REVIEWED', 'RESOLVED', 'DISMISSED')),
+    INDEX idx_fa_status (status),
+    INDEX idx_fa_learner_type_date (learner_id, type, alert_date, status),
+    INDEX idx_fa_lesson_type (lesson_id, type, status)
+);

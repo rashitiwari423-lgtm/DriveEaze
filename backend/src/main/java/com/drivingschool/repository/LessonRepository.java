@@ -22,6 +22,9 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
     @EntityGraph(attributePaths = {"learner", "enrollment", "enrollment.course", "instructor", "vehicle"})
     List<Lesson> findByLessonDateOrderByStartTimeAsc(LocalDate lessonDate);
 
+    @EntityGraph(attributePaths = {"learner", "instructor"})
+    List<Lesson> findByLessonDateBetweenOrderByLessonDateDescStartTimeAsc(LocalDate fromDate, LocalDate toDate);
+
     @EntityGraph(attributePaths = {"learner", "enrollment", "enrollment.course", "instructor", "vehicle"})
     List<Lesson> findByLearnerIdOrderByLessonDateDescStartTimeDesc(Long learnerId);
 
