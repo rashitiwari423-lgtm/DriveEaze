@@ -1,12 +1,20 @@
 package com.drivingschool.controller;
 
+import com.drivingschool.dto.AuditLogResponse;
 import com.drivingschool.dto.CreateLessonRequest;
 import com.drivingschool.dto.LessonResponse;
+import com.drivingschool.dto.LessonVehicleChangeResponse;
+import com.drivingschool.dto.MarkReplacementUnavailableRequest;
+import com.drivingschool.dto.ReplaceVehicleRequest;
+import com.drivingschool.dto.ReplaceVehicleResponse;
+import com.drivingschool.dto.ReplacementVehicleResponse;
 import com.drivingschool.dto.RescheduleLessonRequest;
 import com.drivingschool.dto.UpdateLessonRequest;
 import com.drivingschool.entity.LessonStatus;
 import com.drivingschool.security.CustomUserDetails;
+import com.drivingschool.service.AuditLogService;
 import com.drivingschool.service.LessonService;
+import com.drivingschool.service.VehicleReplacementService;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
@@ -26,16 +34,24 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST endpoints for scheduling, viewing, updating, rescheduling, and cancelling lessons.
+ * REST endpoints for lesson scheduling, rescheduling, cancellation, and breakdown vehicle replacement.
  */
 @RestController
 @RequestMapping("/api/lessons")
 public class LessonController {
 
     private final LessonService lessonService;
+    private final VehicleReplacementService replacementService;
+    private final AuditLogService auditLogService;
 
-    public LessonController(LessonService lessonService) {
+    public LessonController(
+            LessonService lessonService,
+            VehicleReplacementService replacementService,
+            AuditLogService auditLogService
+    ) {
         this.lessonService = lessonService;
+        this.replacementService = replacementService;
+        this.auditLogService = auditLogService;
     }
 
     @PostMapping
@@ -93,5 +109,50 @@ public class LessonController {
             @AuthenticationPrincipal CustomUserDetails currentUser
     ) {
         return ResponseEntity.ok(lessonService.cancelLesson(id, currentUser));
+    }
+
+    @GetMapping("/{lessonId}/replacement-vehicles")
+    @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
+    public ResponseEntity<List<ReplacementVehicleResponse>> getReplacementVehicles(
+            @PathVariable Long lessonId
+    ) {
+        return ResponseEntity.ok(replacementService.findReplacementVehicles(lessonId));
+    }
+
+    @PostMapping("/{lessonId}/replace-vehicle")
+    @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
+    public ResponseEntity<ReplaceVehicleResponse> replaceVehicle(
+            @PathVariable Long lessonId,
+            @Valid @RequestBody ReplaceVehicleRequest request,
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        return ResponseEntity.ok(replacementService.replaceVehicle(lessonId, request, currentUser));
+    }
+
+    @PostMapping("/{lessonId}/mark-replacement-unavailable")
+    @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
+    public ResponseEntity<LessonResponse> markReplacementUnavailable(
+            @PathVariable Long lessonId,
+            @Valid @RequestBody MarkReplacementUnavailableRequest request,
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        return ResponseEntity.ok(
+                replacementService.markReplacementUnavailable(lessonId, request, currentUser)
+        );
+    }
+
+    @GetMapping("/{lessonId}/vehicle-history")
+    @PreAuthorize("hasAnyRole('OWNER', 'STAFF', 'INSTRUCTOR', 'LEARNER')")
+    public ResponseEntity<List<LessonVehicleChangeResponse>> getVehicleChangeHistory(
+            @PathVariable Long lessonId,
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        return ResponseEntity.ok(replacementService.getVehicleChangeHistory(lessonId, currentUser));
+    }
+
+    @GetMapping("/{lessonId}/audit-logs")
+    @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
+    public ResponseEntity<List<AuditLogResponse>> getLessonAuditLogs(@PathVariable Long lessonId) {
+        return ResponseEntity.ok(auditLogService.getLessonAuditLogs(lessonId));
     }
 }

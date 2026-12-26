@@ -6,6 +6,7 @@ import com.drivingschool.dto.UpdateVehicleRequest;
 import com.drivingschool.dto.VehicleAvailabilityResponse;
 import com.drivingschool.dto.VehicleMaintenanceResponse;
 import com.drivingschool.dto.VehicleResponse;
+import com.drivingschool.entity.BreakdownStatus;
 import com.drivingschool.entity.Lesson;
 import com.drivingschool.entity.MaintenanceStatus;
 import com.drivingschool.entity.Vehicle;
@@ -16,6 +17,7 @@ import com.drivingschool.exception.DuplicateRecordException;
 import com.drivingschool.exception.ResourceNotFoundException;
 import com.drivingschool.mapper.VehicleMapper;
 import com.drivingschool.repository.LessonRepository;
+import com.drivingschool.repository.VehicleBreakdownRepository;
 import com.drivingschool.repository.VehicleMaintenanceRepository;
 import com.drivingschool.repository.VehicleRepository;
 import com.drivingschool.util.SchedulingRules;
@@ -34,17 +36,20 @@ public class VehicleService {
 
     private final VehicleRepository vehicleRepository;
     private final VehicleMaintenanceRepository maintenanceRepository;
+    private final VehicleBreakdownRepository breakdownRepository;
     private final LessonRepository lessonRepository;
     private final VehicleMapper vehicleMapper;
 
     public VehicleService(
             VehicleRepository vehicleRepository,
             VehicleMaintenanceRepository maintenanceRepository,
+            VehicleBreakdownRepository breakdownRepository,
             LessonRepository lessonRepository,
             VehicleMapper vehicleMapper
     ) {
         this.vehicleRepository = vehicleRepository;
         this.maintenanceRepository = maintenanceRepository;
+        this.breakdownRepository = breakdownRepository;
         this.lessonRepository = lessonRepository;
         this.vehicleMapper = vehicleMapper;
     }
@@ -101,6 +106,25 @@ public class VehicleService {
     @Transactional
     public VehicleResponse updateVehicleStatus(Long id, VehicleStatus status) {
         Vehicle vehicle = requireVehicle(id);
+        VehicleStatus currentStatus = vehicle.getStatus();
+        if (currentStatus == status) {
+            return vehicleMapper.toResponse(vehicle);
+        }
+
+        if (status == VehicleStatus.BOOKED && currentStatus != VehicleStatus.AVAILABLE) {
+            throw new BusinessRuleException(
+                    "Vehicle must be made AVAILABLE before setting status to BOOKED."
+            );
+        }
+
+        if (status == VehicleStatus.AVAILABLE
+                && currentStatus == VehicleStatus.BREAKDOWN
+                && breakdownRepository.existsByVehicleIdAndStatus(id, BreakdownStatus.OPEN)) {
+            throw new BusinessRuleException(
+                    "Resolve the open breakdown incident before marking this vehicle AVAILABLE."
+            );
+        }
+
         vehicle.setStatus(status);
         vehicle.setActive(status != VehicleStatus.INACTIVE);
         return vehicleMapper.toResponse(vehicleRepository.save(vehicle));
