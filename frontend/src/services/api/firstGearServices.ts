@@ -128,17 +128,69 @@ export const authApi = {
 };
 
 export const learnersApi = {
-  list: () => requestWithFallback<Learner[]>({ url: '/learners', method: 'GET' }, () => INITIAL_LEARNERS),
+  list: (params?: { search?: string; active?: boolean }) =>
+    requestWithFallback<Learner[]>({ url: '/learners', method: 'GET', params }, () => INITIAL_LEARNERS),
+  getById: (id: string) =>
+    requestWithFallback<Learner | undefined>(
+      { url: `/learners/${id}`, method: 'GET' },
+      () => INITIAL_LEARNERS.find((l) => l.id === id)
+    ),
+  me: () =>
+    requestWithFallback<Learner>({ url: '/learners/me', method: 'GET' }, () => INITIAL_LEARNERS[0]),
   create: (payload: Learner) =>
     requestWithFallback<Learner>({ url: '/learners', method: 'POST', data: payload }, () => payload),
+  update: (id: string, payload: Partial<Learner>) =>
+    requestWithFallback<Partial<Learner>>(
+      { url: `/learners/${id}`, method: 'PUT', data: payload },
+      () => payload
+    ),
+  updateStatus: (id: string, active: boolean) =>
+    requestWithFallback<{ active: boolean }>(
+      { url: `/learners/${id}/status`, method: 'PATCH', data: { active } },
+      () => ({ active })
+    ),
 };
 
 export const enquiriesApi = {
-  list: () => requestWithFallback<Enquiry[]>({ url: '/enquiries', method: 'GET' }, () => INITIAL_ENQUIRIES),
+  list: (status?: string) =>
+    requestWithFallback<Enquiry[]>(
+      { url: '/enquiries', method: 'GET', params: status ? { status } : undefined },
+      () => INITIAL_ENQUIRIES
+    ),
+  getById: (id: string) =>
+    requestWithFallback<Enquiry | undefined>(
+      { url: `/enquiries/${id}`, method: 'GET' },
+      () => INITIAL_ENQUIRIES.find((e) => e.id === id)
+    ),
+  create: (payload: Enquiry) =>
+    requestWithFallback<Enquiry>({ url: '/enquiries', method: 'POST', data: payload }, () => payload),
+  update: (id: string, payload: Partial<Enquiry>) =>
+    requestWithFallback<Partial<Enquiry>>(
+      { url: `/enquiries/${id}`, method: 'PUT', data: payload },
+      () => payload
+    ),
+  updateStatus: (id: string, status: string) =>
+    requestWithFallback<{ status: string }>(
+      { url: `/enquiries/${id}/status`, method: 'PATCH', data: { status } },
+      () => ({ status })
+    ),
+  convert: (
+    id: string,
+    payload: { courseId: number | string; pickupLocation: string; startDate: string; agreedFee: number }
+  ) =>
+    requestWithFallback<{ converted: boolean }>(
+      { url: `/enquiries/${id}/convert`, method: 'POST', data: payload },
+      () => ({ converted: true })
+    ),
 };
 
 export const coursesApi = {
   list: () => requestWithFallback<Course[]>({ url: '/courses', method: 'GET' }, () => INITIAL_COURSES),
+  listActive: () =>
+    requestWithFallback<Course[]>(
+      { url: '/courses/active', method: 'GET' },
+      () => INITIAL_COURSES.filter((c) => c.status === 'Active')
+    ),
 };
 
 export const instructorsApi = {
@@ -148,10 +200,31 @@ export const instructorsApi = {
 
 export const vehiclesApi = {
   list: () => requestWithFallback<Vehicle[]>({ url: '/vehicles', method: 'GET' }, () => INITIAL_VEHICLES),
+  updateStatus: (id: string, status: string) =>
+    requestWithFallback<{ status: string }>(
+      { url: `/vehicles/${id}/status`, method: 'PATCH', data: { status } },
+      () => ({ status })
+    ),
 };
 
 export const bookingsApi = {
-  list: () => requestWithFallback<Booking[]>({ url: '/bookings', method: 'GET' }, () => INITIAL_BOOKINGS),
+  list: (params?: { date?: string; status?: string }) =>
+    requestWithFallback<Booking[]>({ url: '/lessons', method: 'GET', params }, () => INITIAL_BOOKINGS),
+  reschedule: (id: string, payload: { lessonDate: string; startTime: string }) =>
+    requestWithFallback<{ updated: boolean }>(
+      { url: `/lessons/${id}/reschedule`, method: 'PATCH', data: payload },
+      () => ({ updated: true })
+    ),
+  cancel: (id: string) =>
+    requestWithFallback<{ cancelled: boolean }>(
+      { url: `/lessons/${id}/cancel`, method: 'PATCH' },
+      () => ({ cancelled: true })
+    ),
+  availableSlots: (date: string, courseId: string) =>
+    requestWithFallback<unknown[]>(
+      { url: '/availability', method: 'GET', params: { date, courseId } },
+      () => []
+    ),
 };
 
 export const licencesApi = {
