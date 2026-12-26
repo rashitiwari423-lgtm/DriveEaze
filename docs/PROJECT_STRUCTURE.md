@@ -1,58 +1,31 @@
 # DriveEaze Project Structure
 
-This document describes the initial directory layout inside `DriveEaze/` and the intended purpose of each major folder.
+This document describes the directory layout inside `DriveEaze/` and the intended purpose of each major folder.
 
 ## Root Files (`DriveEaze/`)
-- `README.md`: Project title and brief overview.
-- `.gitignore`: Ignore rules for `.env`, React/Node, Java/Maven/Spring Boot, Docker/MySQL, IDE, and OS files.
-- `.env.example`: Empty placeholder environment variable names for frontend, backend, and MySQL.
+- `README.md`: Project overview, setup/run guide, and functional specification.
+- `.gitignore`: Ignore rules for `.env`, Node/React artifacts, Maven `target/`, IDE metadata, and OS files.
+- `.env.example`: Secret-free placeholder environment variables (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, etc.).
 - `docker-compose.yml`: Placeholder for containerized local development services.
 
-## `frontend/` (React Application)
-Client-side user interface, strictly separated from backend source code.
-- `frontend/public/assets/`: Static public files served directly.
-- `frontend/src/assets/`: Bundled images, icons, fonts, and styles.
+## `frontend/` (React + Vite Application)
+- `frontend/package.json`, `frontend/vite.config.js`, `frontend/index.html`: React + Vite configuration.
 - `frontend/src/components/`: Reusable UI building blocks (`common/`, `layout/`, `forms/`, `tables/`, `cards/`, `modals/`).
-- `frontend/src/pages/`: Feature-scoped page modules (`auth/`, `dashboard/`, `learners/`, `enquiries/`, `courses/`, `instructors/`, `vehicles/`, `lessons/`, `progress/`, `licences/`, `payments/`, `reports/`, `fraud/`, `chatbot/`, `logbook/`).
-- `frontend/src/services/`: External integration layers (`api/`, `auth/`, `notifications/`).
-- `frontend/src/hooks/`: Reusable custom React hooks.
-- `frontend/src/context/`: Application-wide React context providers.
-- `frontend/src/routes/`: Route definitions and navigation guards.
-- `frontend/src/utils/`: Pure frontend helper utilities.
-- `frontend/src/App.jsx`: Root React application placeholder.
+- `frontend/src/pages/`: Module pages (`auth/`, `dashboard/`, `learners/`, `instructors/`, etc.).
+- `frontend/src/services/`: Centralized API client (`api/apiClient.js`, `api/healthApi.js`, `auth/authApi.js`).
+- `frontend/src/context/`: `AuthContext.jsx` managing session, login, logout, and refresh restoration.
+- `frontend/src/routes/`: `ProtectedRoute.jsx` and `roleRoutes.js`.
+- `frontend/src/utils/`: `authStorage.js` token/user storage abstraction.
 
 ## `backend/` (Java Spring Boot + Maven)
-Server-side REST API organized around the layered `Controller -> Service -> Repository -> Entity/DTO` pattern.
-- `backend/pom.xml`: Maven build and dependency configuration placeholder.
-- `backend/src/main/java/com/drivingschool/`:
-  - `config/`: Spring configuration classes.
-  - `controller/`: HTTP REST API endpoints.
-  - `service/`: Business logic layer.
-  - `repository/`: Data access interfaces.
-  - `entity/`: Persistence entity models.
-  - `dto/`: Request and response data transfer objects.
-  - `mapper/`: Entity-to-DTO mapping helpers.
-  - `security/`: Authentication and authorization configuration.
-  - `exception/`: Custom exceptions and global error handling.
-  - `scheduler/`: Scheduled background tasks and reminders.
-  - `util/`: Shared backend helper utilities.
-- `backend/src/main/resources/`: Spring configuration (`application.properties`) and database migrations (`db/migration/`).
-- `backend/src/test/`: Unit and integration test suite root.
+- `backend/pom.xml`: Spring Boot 3.4 Maven configuration (Web, Data JPA, Security, Validation, Flyway, JJWT, MySQL Driver).
+- `backend/src/main/java/com/drivingschool/`: `config/`, `controller/`, `service/`, `repository/`, `entity/`, `dto/`, `mapper/`, `security/`, `exception/`, `scheduler/`, `util/`.
+- `backend/src/main/resources/`: `application.properties` and Flyway migrations (`db/migration/V1__create_users_table.sql`).
+- `backend/src/test/`: Integration tests (`AuthIntegrationTest.java`).
 
-## `database/` (MySQL Scripts & Diagrams)
-Standalone database scripts kept separate from Java source code.
-- `database/schema.sql`: Core MySQL DDL schema placeholder.
-- `database/seed.sql`: Initial development seed script placeholder.
-- `database/er-diagram.png`: Entity-relationship diagram placeholder.
+## `database/`
+- `database/schema.sql`, `database/seed.sql`, `database/er-diagram.png`.
 
-## `docs/` (Project Documentation)
-Architecture, API specs, database notes, wireframes, and test plans kept separate from implementation code.
-- `docs/PROJECT_STRUCTURE.md`: This structure reference.
-- `docs/architecture/`: System architecture and phase plans.
-- `docs/api/`: REST API contracts and endpoint specifications.
-- `docs/database/`: Schema design notes and data dictionary.
-- `docs/wireframes/`: UI/UX wireframes and screen flows.
-- `docs/testing/`: Test plans, checklists, and QA reports.
-
-## `screenshots/`
-Visual captures of UI screens, milestones, and verification screenshots.
+## `docs/` & `screenshots/`
+- `docs/PROJECT_STRUCTURE.md`, `docs/architecture/PHASE_0.md`, `docs/architecture/PHASE_1.md`, `docs/api/AUTHENTICATION.md`.
+- `screenshots/`: Visual captures.
